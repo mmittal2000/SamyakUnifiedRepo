@@ -2023,6 +2023,18 @@ function mountV735Routes(app, getPool, v700Api) {
             ]
           );
           postgresCommittedV1052 = true;
+          // v12.1.79b (P1, CMD 19-Dec-2026): a branch Staff Onboarding request also lands in the HR approval queue
+          // (samyak_staff_onboarding_v710, PENDING_HR_APPROVAL) so HR / admins can approve it; it was stranded in v751.
+          if (formRow.formType === 'STAFF_ONBOARDING') {
+            try {
+              const bridgeV12179b = require('./samyak_v12179b_onboarding_bridge');
+              let insertOnceV12179b = null;
+              try { insertOnceV12179b = require('./samyak_v820_centralized_hr_master_engine').insertOnboardingOnceV12143; } catch (_eV820) { insertOnceV12179b = null; }
+              const hrV12179b = await bridgeV12179b.bridgeStaffOnboardingV12179B(pool, Object.assign({}, formRow, { payload: slimFormPayloadV791 }), { insertOnce: insertOnceV12179b });
+              formRow.hrQueueV12179b = { inserted: Boolean(hrV12179b.inserted), reason: hrV12179b.reason || '' };
+              if (!hrV12179b.ok) console.warn('[V12179B_ONB_BRIDGE]', formRow.formId, hrV12179b.reason);
+            } catch (eBridgeV12179b) { console.warn('[V12179B_ONB_BRIDGE]', cleanStr(eBridgeV12179b && eBridgeV12179b.message).slice(0, 120)); }
+          }
         } catch (ePgFirst) {
           return res.status(503).json({
             ok: false,

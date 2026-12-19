@@ -1464,3 +1464,17 @@ CMD, 19-Dec-2026: "Fix the Sheets" → "Yes, read and list" → "Yes, do 79". Mo
 | **Robot: a hidden screen is a failure (R-REL-01)** | `samyak_release_full_coverage_robot.js` `nav()` / `runJob` | the ✅ Verify panel (v12.1.76) hides `#smyk700AppleOsStage` | `nav()` closes the panel the way a real menu click does. A screen whose stage is hidden behind another panel fails the run. | — |
 
 GAS `@352` frozen; the digital fee receipt pause is untouched.
+
+## 58b. v12.1.79b Staff onboarding reaches HR approval (Gate 201) — **IN BUILD** (branch `fix/v12.1.79b-onboarding`; quick-fix lane after v12.1.79)
+
+| Rule | Where | Trigger | Behaviour | Owner |
+|---|---|---|---|---|
+| **Branch onboarding → HR queue** | `samyak_v12179b_onboarding_bridge.js` `bridgeStaffOnboardingV12179B`, called from v735 `/api/v735/forms/submit` after the v751 commit | form type `STAFF_ONBOARDING` | One `samyak_staff_onboarding_v710` row `ONB-F-<form_id>`, `PENDING_HR_APPROVAL`, channel `BRANCH_FORM_V12179B`, salary 0, never approved here | CMD 19-Dec-2026 (P1) |
+| One request per person | v820 `insertOnboardingOnceV12143` (advisory locks on mobile / e-mail) | a live v710 row (not DEACTIVATED / REJECTED) with the same mobile or e-mail | No new row (`LIVE_ROW_EXISTS`); same form again → `ALREADY_BRIDGED` | — |
+| Bridge never blocks the form | v735 try/catch | DB error in the bridge | Form still saved; warn `[V12179B_ONB_BRIDGE]` | — |
+| HR queue keeps the branch | v820 `enrichOnboardingItemAgainstMasterV820` | v710 row with `home_branch` | Shown / approved under that branch (was Corporate Office for every v710 row) | — |
+| Pending count = rows shown | v1030 hook on `/api/v82/hr-master-suite` | duplicate rows collapsed by e-mail | `kpis.pendingOnboardingCount` and the `ONBOARDING_QUEUE` tab count recounted after the collapse | — |
+| HR search boxes | v700 module 04 inline handlers | Enter in Master / Attendance / Payroll / Onboarding / Approved search | `window.setHrFilterV820(key, value)` only (no reference to the module-private `HR820`) | — |
+| One-time catch-up | `backfillStrandedV12179B` (applied 19-Dec-2026, dry run first) | `STAFF_ONBOARDING` forms since 01-Dec with no `ONB-F-` row | 8 forms → 5 pending rows; undo by setting them `REJECTED` (no delete) | CMD P1 |
+
+GAS `@352` frozen; no money table touched; the digital fee receipt pause is untouched.

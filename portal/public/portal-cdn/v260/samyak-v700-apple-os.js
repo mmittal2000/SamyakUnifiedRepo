@@ -921,8 +921,7 @@
       return ['DUE_DESK', 'ALL_FORMS', 'DEFAULTERS', 'DIRECTORY', 'SUBMITTED_FORMS', 'BOOKINGS_WATERFALL'];
     }
     if (viewer.isAudit || (rLow.includes('audit') && !viewer.isAccounts)) {
-      // v12.1.62 (TKT-2026-1065): the Audit team's student feedback / complaint calls live on the Feedback Desk.
-      return ['AUDIT_DESK', 'FEEDBACK_DESK', 'CORRECTIONS', 'ALL_FORMS', 'SUBMITTED_FORMS', 'DIRECTORY', 'CERTIFICATES', 'CASH_HISAB'];
+      return ['AUDIT_DESK', 'CORRECTIONS', 'ALL_FORMS', 'SUBMITTED_FORMS', 'DIRECTORY', 'CERTIFICATES', 'CASH_HISAB'];
     }
     if (viewer.isAccounts) {
       return ['CASH_HISAB', 'ALL_FORMS', 'SUBMITTED_FORMS', 'CORRECTIONS', 'AUDIT_DESK', 'DEFAULTERS', 'DIRECTORY'];
@@ -937,7 +936,7 @@
       return ['CERTIFICATES', 'ALL_FORMS', 'DIRECTORY', 'SUBMITTED_FORMS', 'CORRECTIONS', 'FEES'];
     }
     if (viewer.isEffectiveCmd || viewer.isSubAdmin) {
-      return ['DIRECTORY', 'ALL_FORMS', 'COUNSELOR_DESK', 'DUE_DESK', 'AUDIT_DESK', 'FEEDBACK_DESK', 'ADMISSIONS_INTEL', 'SUBMITTED_FORMS', 'CASH_HISAB', 'CORRECTIONS', 'CERTIFICATES'];
+      return ['DIRECTORY', 'ALL_FORMS', 'COUNSELOR_DESK', 'DUE_DESK', 'AUDIT_DESK', 'ADMISSIONS_INTEL', 'SUBMITTED_FORMS', 'CASH_HISAB', 'CORRECTIONS', 'CERTIFICATES'];
     }
     // Default Branch Counselor / Counsellor / Center Head / Branch Manager (ALL_FORMS guaranteed primary!)
     return ['ALL_FORMS', 'DIRECTORY', 'COUNSELOR_DESK', 'DUE_DESK', 'SUBMITTED_FORMS', 'CORRECTIONS', 'CASH_HISAB', 'FEES'];
@@ -9312,12 +9311,12 @@ async function renderInfraStage(stage) {
           <div style="font-size:12.5px;color:var(--text-secondary,#475569);margin-bottom:14px;">Multi-Horizon Trends (Weekly → Annual), Anti-Bluff Signals, Leaves, SMART Appraisals, Legal Vault &amp; Precision Payroll %</div>
           <div class="smyk1135-admin-subview-grid">
             <div class="bento700-card" style="border-top-color:#e0569c;">
-              <div style="font-size:11px;font-weight:800;color:#be185d;">🎯 ACCOUNTABILITY &amp; ANTI-BLUFF</div>
+              <div style="font-size:11px;font-weight:800;color:#be185d;">🎯 ACCOUNTABILITY &amp; ANTI-BLUFF (v11.7.0)</div>
               <div style="font-size:16px;font-weight:900;margin:6px 0;">5-Horizon Staff Trends</div>
               <button type="button" class="btn700 btn700-rose" onclick="if(window.openCmdAccountabilityTrendsV1170)window.openCmdAccountabilityTrendsV1170('WEEKLY')">🎯 Open Accountability Trends →</button>
             </div>
             <div class="bento700-card" style="border-top-color:#6d5dfb;">
-              <div style="font-size:11px;font-weight:800;color:#5b21b6;">🪪 UNIFIED HR &amp; LEGAL VAULT</div>
+              <div style="font-size:11px;font-weight:800;color:#5b21b6;">🪪 UNIFIED HR &amp; LEGAL VAULT (v11.0.0)</div>
               <div style="font-size:16px;font-weight:900;margin:6px 0;">Leaves, SMART Goals &amp; 7 A4 Letters</div>
               <button type="button" class="btn700 btn700-violet" onclick="if(window.openUnifiedHrSuiteV1100)window.openUnifiedHrSuiteV1100('leaves')">🪪 Open Unified HR Suite →</button>
             </div>
@@ -9367,9 +9366,9 @@ async function renderInfraStage(stage) {
               <div style="font-size:12px;color:var(--text-secondary,#475569);">R2 Configured: ${offDr.r2BucketConfigured ? 'YES' : 'Local iMac'} · Snapshots: ${(offDr.snapshots || []).length}</div>
             </div>
             <div class="bento700-card" style="border-top-color:#6d5dfb;">
-              <div style="font-size:11px;font-weight:800;color:#6d5dfb;">📣 BRAND-OWNED STUDENT VoC</div>
+              <div style="font-size:11px;font-weight:800;color:#6d5dfb;">📣 BRAND-OWNED STUDENT VoC (v11.9.0)</div>
               <div style="font-size:17px;font-weight:900;margin:5px 0;">4 Milestone Pulses &amp; NPS</div>
-              <div style="font-size:12px;color:var(--text-secondary,#475569);margin-bottom:8px;">Brand-Owned Hubs only · ≤6 Private Recovery vs ≥9 Verified GBP Review</div>
+              <div style="font-size:12px;color:var(--text-secondary,#475569);margin-bottom:8px;">Strict v11.4.0 Brand-Owned Firewall · ≤6 Private Recovery vs ≥9 Verified GBP Review</div>
               <button type="button" class="btn700 btn700-violet" onclick="window.ensureAndRunLazyModuleV12122 ? window.ensureAndRunLazyModuleV12122('voc','openBrandOwnedVocDashboardV1190') : (window.openBrandOwnedVocDashboardV1190 && window.openBrandOwnedVocDashboardV1190())">📣 Open Consolidated VoC Dashboard →</button>
             </div>
           </div>
@@ -10575,9 +10574,9 @@ async function renderInfraStage(stage) {
 
   const FORMS_META_FALLBACK_V751 = [
     {
-      id: 'NEW_ADMISSION', shortLabel: 'New Admission', title: 'New Student Admission', icon: '🎓', accent: '#2563eb', badge: 'AI Prefill', visibleToPartner: true,
+      id: 'NEW_ADMISSION', shortLabel: 'New Admission', title: 'New Student Admission', icon: '🎓', accent: '#2563eb', badge: 'Canonical SSOT + AI Prefill', visibleToPartner: true,
       hasPhotoPrefillStrip: true, hasLeadAutofillStrip: true,
-      desc: 'Complete canonical Admissions-2026 & 2026 Fees form — Photo-First AI Prefill, Lead Autofill, dynamic Cash Given To / UTR switching, and instant live save.',
+      desc: 'Complete canonical Admissions-2026 & 2026 Fees form — Photo-First AI Prefill, Lead Autofill, dynamic Cash Given To / UTR switching, and instant PostgreSQL SSOT write-through.',
       fields: [
         // Section A — Mandatory Admission & Fee Core
         { key: 'branch', section: 'A', label: 'Branch', type: 'branch', required: true },
@@ -10610,9 +10609,9 @@ async function renderInfraStage(stage) {
       ]
     },
     {
-      id: 'DUE_RECEIPT', shortLabel: 'Due Fee Receipt', title: 'Due Fee Receipt', icon: '💰', accent: '#059669', badge: 'Live Balance Sync', visibleToPartner: true,
+      id: 'DUE_RECEIPT', shortLabel: 'Due Fee Receipt', title: 'Due Fee Receipt', icon: '💰', accent: '#059669', badge: 'Live SSOT Balance Sync', visibleToPartner: true,
       needsStudentPrefill: true,
-      desc: 'Search by Enrollment ID or Mobile (auto-loads the live balance due); Online shows UTR + Proof.',
+      desc: 'Search by Enrollment ID or Mobile (auto-loads live canonical_balance_due from Gate 138A SSOT); Online shows UTR + Proof.',
       hiddenFieldsR128: ['addedBy', 'addingBy', 'counselingBy', 'motivatedBy', 'cashGivenTo', 'callingBy'],
       fields: [
         { key: 'enrolmentId', label: 'Student / Enrollment Search', type: 'enrolment_lookup', required: true, placeholder: '2612-21005 or 10-digit Mobile' },
@@ -11430,7 +11429,7 @@ async function renderInfraStage(stage) {
         <div class="smyk12120-form-section" data-form-section="A">
           <div class="smyk12120-sec-hdr">
             <span>Section A — Mandatory Admission &amp; Fee Core</span>
-            <span style="font-size:11px;font-weight:700;opacity:0.85;">Admissions-2026 &amp; 2026 Fees</span>
+            <span style="font-size:11px;font-weight:700;opacity:0.85;">Canonical Admissions-2026 &amp; 2026 Fees SSOT</span>
           </div>
           <div class="smyk751-field-grid">
             ${sectionAFields.map(fld => buildSingleFormFieldHtmlV12120(fld, activeDef, ctx)).join('')}
@@ -11468,7 +11467,7 @@ async function renderInfraStage(stage) {
 
       ${isFeeForm ? `
         <div style="margin-top:10px;padding:8px 12px;border-radius:10px;background:#ecfdf5;border:1px solid #a7f3d0;font-size:12px;color:#065f46;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;max-width:100%;box-sizing:border-box;">
-          <span style="min-width:0;overflow-wrap:anywhere;">🟢 <strong>Canonical Fee Form Active</strong> · ${activeDef.id === 'DUE_RECEIPT' ? 'Live Balance Sync' : 'Cash shows Cash Given To'} · Non-Cash shows UTR &amp; Payment Proof · Multi-Student Split Supported</span>
+          <span style="min-width:0;overflow-wrap:anywhere;">🟢 <strong>Canonical Fee Form Active</strong> · ${activeDef.id === 'DUE_RECEIPT' ? 'Live SSOT Balance Sync' : 'Cash shows Cash Given To'} · Non-Cash shows UTR &amp; Payment Proof · Multi-Student Split Supported</span>
           <button type="button" class="btn700 btn700-blue" style="padding:4px 10px;font-size:11.5px;flex-shrink:0;" onclick="window.openRetroactiveSsPoolDrawerV800()">🔗 Allot Remaining SS / UTR</button>
         </div>
         <div id="smyk800SurplusSsHost" style="margin-top:10px;"></div>
@@ -11685,16 +11684,13 @@ async function renderInfraStage(stage) {
     const isHoMode = st.mode !== 'SPEND_DEBIT';
     try {
       let resp;
-      // v12.1.70: one idempotency key per filled form — a retry / double tap never saves twice.
-      if (!st.idemKeyV12170) st.idemKeyV12170 = 'ck' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
       if (isHoMode) {
         const destination = (document.getElementById('smyk12124dHoDest') || {}).value || st.destination || 'BANK_DEPOSIT';
         const amountRs = Number((document.getElementById('smyk12124dHoAmt') || {}).value || 0);
         const utrOrSlipRef = String((document.getElementById('smyk12124dHoRef') || {}).value || '').trim();
         const remarks = String((document.getElementById('smyk12124dHoRemarks') || {}).value || '').trim();
         const tokRes = await apiGet('/api/v12116/forms/origin-token', null, { fresh: true }).catch(() => null);
-        // v12.1.70: the endpoint answers `formOriginToken` — reading only `originToken` sent '' and every Cash to HO was blocked.
-        const originToken = (tokRes && (tokRes.formOriginToken || tokRes.originToken || tokRes.token)) || '';
+        const originToken = (tokRes && tokRes.originToken) || '';
         resp = await apiPost('/api/v12116/forms/cash-to-ho', {
           custodianKey: st.custodianKey,
           destination,
@@ -11702,8 +11698,7 @@ async function renderInfraStage(stage) {
           utrOrSlipRef,
           proofUrl: st.proofDataUrl || '',
           remarks,
-          formOriginToken: originToken,
-          idempotencyKey: st.idemKeyV12170
+          formOriginToken: originToken
         });
       } else {
         const amountRs = Number((document.getElementById('smyk12124dSpAmt') || {}).value || 0);
@@ -11715,12 +11710,10 @@ async function renderInfraStage(stage) {
           category,
           whatAndWhy,
           proofUrl: st.proofDataUrl || '',
-          aiProofScanNote: st.aiScanNote || '',
-          idempotencyKey: st.idemKeyV12170
+          aiProofScanNote: st.aiScanNote || ''
         });
       }
       if (resp && resp.ok) {
-        st.idemKeyV12170 = '';
         st.proofDataUrl = '';
         st.aiScanNote = '';
         if (resBox) resBox.innerHTML = `<div style="padding:10px 12px;border-radius:10px;background:#ecfdf5;border:1px solid #86efac;color:#065f46;font-size:12.5px;font-weight:800;">✅ Saved! Ref: ${esc(resp.record && resp.record.txnId)}${resp.record && resp.record.shankarAutoCredited ? ' · Shankar Hisab-Kitab auto-credited (+)' : ''}</div>`;
@@ -13195,14 +13188,7 @@ async function renderInfraStage(stage) {
     window._spotTimer760 = setTimeout(async function () {
       const box = document.getElementById('smyk760SpotResults');
       if (!box) return;
-      // v12.1.70: one search in flight; the newest text runs after it, stale answers are dropped.
-      window._spotLatest760 = val;
-      if (window._spotBusy760) { window._spotPending760 = true; return; }
-      window._spotBusy760 = true;
       const r = await apiGet(`/api/v76/spotlight?q=${encodeURIComponent(val || '')}`).catch(() => null);
-      window._spotBusy760 = false;
-      if (window._spotPending760) { window._spotPending760 = false; if (window._spotLatest760 !== val) { window.querySpotlightV760(window._spotLatest760); return; } }
-      if (window._spotLatest760 !== val) return;
       if (!r || !r.ok) return;
       const res = r.results || {};
       const all = []
@@ -14106,6 +14092,7 @@ async function renderInfraStage(stage) {
       ['SHOWS_INAUGURATIONS', '🎪 Shows & Inaugurations'],
       ['COLLATERAL_DOCS_VIDEOS', '📚 Booklet, Videos & Checklists'],
       ['SALES_TEAM_PERF', 'Sales Performance'],
+      ['PARTNER_AI_CALLER', '🤖 Old-Lead AI Caller'],
       ['FASTTRACK_SPLIT_ADM', '⚡ Fast-Track & 2-Student Split'],
       ['PARTNER_CONNECT_CERTS', '🎫 Partner Connect & Cert Gate'],
       ['ROYALTY_AUTO', '💳 Auto-Royalty Calc (11%/15%)'],
@@ -14183,7 +14170,7 @@ async function renderInfraStage(stage) {
         ['COLLATERAL_DOCS_VIDEOS', '📚 Booklet, Videos & Checklists', 'Share'],
         ['SALES_TEAM_PERF', '📈 Sales Team Performance', 'BDMs']
       ] : []),
-      // v12.1.61 (Gate 180): 🤖 Old-Lead AI Caller (Row 11) permanently retired — zero paid features for Partners.
+      ['PARTNER_AI_CALLER', '🤖 Old-Lead AI Caller', 'Voice AI'],
       ['FASTTRACK_SPLIT_ADM', '⚡ Fast-Track & 2-Student Split', 'New'],
       ['PARTNER_CONNECT_CERTS', '🎫 Partner Connect & Cert Gate', kp.openPartnerTicketsCount || 0],
       ...((!isPartner && onbAcl.canView) ? [['ONBOARDING_INTEL', `🚀 2-Phase Onboarding (${onbAcl.canEdit ? 'Actionable' : 'View-Only'})`, kp.onboardingDealsCount || 19]] : []),
@@ -14193,7 +14180,7 @@ async function renderInfraStage(stage) {
       ...(!isPartner ? [['GOVERNANCE_CMD_PNL', data.cmdOnlyUnitPnl ? '🛡️ Governance & CMD Unit P&L' : '🛡️ Hold / 7.5% / Closed Governance', `${pol.exactClosedCentersCount || 34} SIM Off`]] : [])
     ];
 
-    const v930DelegatedTabs = new Set(['ONBOARDING_EXCEL_30', 'FEE_INSTALLMENTS_10', 'ROYALTY_STATUS_95', 'PARTNER_INVENTORY_POD', 'SHOWS_INAUGURATIONS', 'COLLATERAL_DOCS_VIDEOS', 'SALES_TEAM_PERF', 'FASTTRACK_SPLIT_ADM']);
+    const v930DelegatedTabs = new Set(['ONBOARDING_EXCEL_30', 'FEE_INSTALLMENTS_10', 'ROYALTY_STATUS_95', 'PARTNER_INVENTORY_POD', 'SHOWS_INAUGURATIONS', 'COLLATERAL_DOCS_VIDEOS', 'SALES_TEAM_PERF', 'PARTNER_AI_CALLER', 'FASTTRACK_SPLIT_ADM']);
     const franPriorityIdsV1211 = canSeeB2bLeads
       ? ['FRANCHISE_LEADS_CRM', 'PARTNER_360', 'ONBOARDING_EXCEL_30', 'ROYALTY_STATUS_95']
       : ['PARTNER_360', 'ROYALTY_STATUS_95', 'PARTNER_INVENTORY_POD', 'PARTNER_CONNECT_CERTS'];
@@ -15803,7 +15790,7 @@ async function renderInfraStage(stage) {
           </div>
           ${data && data.canonicalBranchBreakdown ? `
             <div data-v12132-cash-breakdown="1" style="margin-bottom:10px;padding:9px 12px;border-radius:10px;background:linear-gradient(135deg,#ecfdf5,#eff6ff);border:1px solid #86efac;font-size:11.8px;color:#064e3b;">
-              <div style="font-weight:900;margin-bottom:3px;">🧮 How this ${inr790(data.canonicalBranchBreakdown.liveCashInHandRs)} Live Cash-in-Hand is calculated (Live ₹0-drift · Epoch #${esc790(data.cashLedgerEpoch || 1)}):</div>
+              <div style="font-weight:900;margin-bottom:3px;">🧮 How this ${inr790(data.canonicalBranchBreakdown.liveCashInHandRs)} Live Cash-in-Hand is calculated (Canonical ₹0-Drift SSOT · Epoch #${esc790(data.cashLedgerEpoch || 1)}):</div>
               <div style="font-weight:700;color:#1e293b;">${esc790(data.canonicalBranchBreakdown.formulaText || '')}</div>
             </div>
           ` : ''}
@@ -17873,7 +17860,7 @@ async function renderInfraStage(stage) {
           </div>
 
           <div style="display:grid;grid-template-columns:minmax(220px,2fr) minmax(200px,1fr);gap:8px;margin-bottom:12px;">
-            <input class="filter700-input" placeholder="🔍 Search any employee name, SMYK code, @gmail.com, role, branch, or mismatch code..." value="${esc(HR820.masterQ)}" oninput="window.handleMin3SearchV793(this,(v)=>{HR820.masterQ=v;return window.setHrFilterV820('masterQ',v);},'hr_m_q',false)" />
+            <input class="filter700-input" placeholder="🔍 Search any employee name, SMYK code, @gmail.com, role, branch, or mismatch code..." value="${esc(HR820.masterQ)}" oninput="window.handleMin3SearchV793(this,(v)=>{return window.setHrFilterV820('masterQ',v);},'hr_m_q',false)" />
             <select class="filter700-select" onchange="window.setHrFilterV820('masterBranch',this.value)">
               <option value="ALL">All Corporate &amp; NCR Branches (${allBranches.length})</option>
               ${allBranches.map(b => `<option value="${esc(b)}" ${HR820.masterBranch === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}
@@ -17966,7 +17953,7 @@ async function renderInfraStage(stage) {
           </div>
 
           <div style="display:grid;grid-template-columns:minmax(220px,2fr) minmax(180px,1fr);gap:8px;margin-bottom:12px;">
-            <input class="filter700-input" placeholder="🔍 Filter employee attendance by Name, SMYK code, Branch, Role, or Shift timing..." value="${esc(HR820.attQ)}" oninput="window.handleMin3SearchV793(this,(v)=>{HR820.attQ=v;return window.setHrFilterV820('attQ',v);},'hr_a_q',false)" />
+            <input class="filter700-input" placeholder="🔍 Filter employee attendance by Name, SMYK code, Branch, Role, or Shift timing..." value="${esc(HR820.attQ)}" oninput="window.handleMin3SearchV793(this,(v)=>{return window.setHrFilterV820('attQ',v);},'hr_a_q',false)" />
             <select class="filter700-select" onchange="window.setHrFilterV820('attPool',this.value)">
               <option value="ALL" ${HR820.attPool === 'ALL' ? 'selected' : ''}>All Corporate &amp; NCR Pools (${rows.length})</option>
               <option value="SAMYAK_MAIN" ${HR820.attPool === 'SAMYAK_MAIN' ? 'selected' : ''}>Samyak Main Pool Only</option>
@@ -18059,7 +18046,7 @@ async function renderInfraStage(stage) {
           </div>
 
           <div style="margin-bottom:12px;">
-            <input class="filter700-input" style="width:100%;" placeholder="🔍 Search payroll by Employee Name, SMYK Code, Branch, Role, or Mismatch Code..." value="${esc(HR820.payQ)}" oninput="window.handleMin3SearchV793(this,(v)=>{HR820.payQ=v;return window.setHrFilterV820('payQ',v);},'hr_p_q',false)" />
+            <input class="filter700-input" style="width:100%;" placeholder="🔍 Search payroll by Employee Name, SMYK Code, Branch, Role, or Mismatch Code..." value="${esc(HR820.payQ)}" oninput="window.handleMin3SearchV793(this,(v)=>{return window.setHrFilterV820('payQ',v);},'hr_p_q',false)" />
           </div>
 
           <div class="tbl700-wrap" style="max-height:640px;overflow:auto;">
@@ -18166,7 +18153,7 @@ async function renderInfraStage(stage) {
               <button class="btn700 ${HR820.onbFilter === 'DISCREPANCY' ? 'btn700-blue' : 'btn700-soft'}" style="padding:5px 11px;font-size:11.5px;" onclick="window.setHrFilterV820('onbFilter','DISCREPANCY')">⚠️ Sheet Discrepancy Flagged</button>
               <button class="btn700 ${HR820.onbFilter === 'APPROVED' ? 'btn700-blue' : 'btn700-soft'}" style="padding:5px 11px;font-size:11.5px;" onclick="window.setHrFilterV820('onbFilter','APPROVED')">✅ Approved</button>
             </div>
-            <input class="filter700-input" style="min-width:260px;" placeholder="🔍 Search onboarding by name, email, branch, ID..." value="${esc(HR820.onbQ)}" oninput="window.handleMin3SearchV793(this,(v)=>{HR820.onbQ=v;return window.setHrFilterV820('onbQ',v);},'hr_o_q',false)" />
+            <input class="filter700-input" style="min-width:260px;" placeholder="🔍 Search onboarding by name, email, branch, ID..." value="${esc(HR820.onbQ)}" oninput="window.handleMin3SearchV793(this,(v)=>{return window.setHrFilterV820('onbQ',v);},'hr_o_q',false)" />
           </div>
 
           <div class="tbl700-wrap" style="max-height:580px;overflow:auto;">
@@ -18205,7 +18192,7 @@ async function renderInfraStage(stage) {
                       ${o.hoursVerification && o.hoursVerification !== 'OK' ? `<div style="font-size:11px;color:#b45309;font-weight:700;">⚠️ ${esc(o.hoursVerification)}</div>` : ''}
                     </td>
                     <td>
-                      <span class="sev710-pill ${o.status === 'APPROVED' ? 'sev710-ok' : (o.status === 'PENDING_VERIFICATION' ? 'sev710-warn' : 'sev710-info')}">${({ APPROVED: '✓ Approved', PENDING_VERIFICATION: '⏳ Pending HR approval', REJECTED: '✕ Rejected', DEACTIVATED: '⏸ Deactivated' })[o.status] || esc(String(o.status || '').replace(/_/g, ' '))}</span>
+                      <span class="sev710-pill ${o.status === 'APPROVED' ? 'sev710-ok' : 'sev710-warn'}">${esc(o.status)}</span>
                       ${(isPend && canWrite) ? `
                         <div style="margin-top:5px;display:flex;gap:4px;align-items:center;">
                           <input id="hr820AssignCode_${esc(o.onboardingId)}" class="filter700-input" style="width:98px;padding:3px 6px;font-size:11px;" placeholder="SMYK Code" value="${/^SMYK/i.test(o.matchedEmpCode || '') ? esc(o.matchedEmpCode) : ''}" />
@@ -18245,7 +18232,7 @@ async function renderInfraStage(stage) {
               <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:10px;">
                 <div>
                   <label style="font-size:11px;font-weight:800;color:#334155;">1. Update Type *</label>
-                  <select id="hr820ChgType" class="filter700-select" style="width:100%;" onchange="HR820.chgType=this.value;window.setHrFilterV820('chgType',this.value)">
+                  <select id="hr820ChgType" class="filter700-select" style="width:100%;" onchange="window.setHrFilterV820('chgType',this.value)">
                     ${allowedTypes.includes('SHIFT_TIMING_CHANGE') ? `<option value="SHIFT_TIMING_CHANGE" ${HR820.chgType === 'SHIFT_TIMING_CHANGE' ? 'selected' : ''}>⏱️ Shift Timing Change (In-Time &amp; Out-Time)</option>` : ''}
                     ${allowedTypes.includes('WORKING_HOURS_CHANGE') ? `<option value="WORKING_HOURS_CHANGE" ${HR820.chgType === 'WORKING_HOURS_CHANGE' ? 'selected' : ''}>⌛ Working Hours Change</option>` : ''}
                     ${allowedTypes.includes('SALARY_REVISION') ? `<option value="SALARY_REVISION" ${HR820.chgType === 'SALARY_REVISION' ? 'selected' : ''}>💰 Salary Increase / Decrease (CMD Final Sign-Off)</option>` : ''}
@@ -18256,7 +18243,7 @@ async function renderInfraStage(stage) {
                 ${!isNewJoin ? `
                   <div style="grid-column:span 2;">
                     <label style="font-size:11px;font-weight:800;color:#334155;">2. Select Employee from Master Data *</label>
-                    <select id="hr820ChgEmp" class="filter700-select" style="width:100%;" onchange="HR820.chgSelectedMasterKey=this.value;window.setHrFilterV820('chgSelectedMasterKey',this.value)">
+                    <select id="hr820ChgEmp" class="filter700-select" style="width:100%;" onchange="window.setHrFilterV820('chgSelectedMasterKey',this.value)">
                       ${(d.masterEmployees || []).map(e => `<option value="${esc(e.masterKey)}" ${(selectedEmp && selectedEmp.masterKey === e.masterKey) ? 'selected' : ''}>${esc(e.displayEmpCode)} — ${esc(e.fullName)} (${esc(e.homeBranch)} · ${esc(e.workTiming || e.dailyHours + 'h')}${showSal && e.monthlyBaseSalaryRs ? ' · ' + fmtInr(e.monthlyBaseSalaryRs) : ''})</option>`).join('')}
                     </select>
                   </div>
@@ -18407,7 +18394,7 @@ async function renderInfraStage(stage) {
           </div>
 
           <div style="margin-bottom:12px;">
-            <input class="filter700-input" style="width:100%;" placeholder="🔍 Search approved records by Employee Name, SMYK Code, Branch, Category, or Approver..." value="${esc(HR820.aprQ)}" oninput="window.handleMin3SearchV793(this,(v)=>{HR820.aprQ=v;return window.setHrFilterV820('aprQ',v);},'hr_ap_q',false)" />
+            <input class="filter700-input" style="width:100%;" placeholder="🔍 Search approved records by Employee Name, SMYK Code, Branch, Category, or Approver..." value="${esc(HR820.aprQ)}" oninput="window.handleMin3SearchV793(this,(v)=>{return window.setHrFilterV820('aprQ',v);},'hr_ap_q',false)" />
           </div>
 
           <div class="tbl700-wrap" style="max-height:600px;overflow:auto;">

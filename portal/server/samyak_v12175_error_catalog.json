@@ -1,7 +1,7 @@
 {
  "version": "v12.1.75",
  "generatedFrom": "portal/server/*.js (error: literals + code: constants)",
- "files": 210,
+ "files": 211,
  "count": 2251,
  "entries": [
   {
@@ -1117,7 +1117,7 @@
    "message": "Authorized internal Portal staff login required.",
    "status": 403,
    "file": "portal/server/samyak_v1030_unified_transport_switch_and_queue_hygiene.js",
-   "line": 1199,
+   "line": 1204,
    "id": "E0124"
   },
   {
@@ -1837,7 +1837,7 @@
    "message": "Cannot modify certificate outside your assigned branch.",
    "status": 403,
    "file": "portal/server/samyak_v735_forms_certs_phones_engine.js",
-   "line": 3176,
+   "line": 3188,
    "id": "E0204"
   },
   {
@@ -1855,7 +1855,7 @@
    "message": "Cannot settle another branch form.",
    "status": 403,
    "file": "portal/server/samyak_v735_forms_certs_phones_engine.js",
-   "line": 2683,
+   "line": 2695,
    "id": "E0206"
   },
   {
@@ -1936,7 +1936,7 @@
    "message": "Certificate not found",
    "status": 404,
    "file": "portal/server/samyak_v735_forms_certs_phones_engine.js",
-   "line": 3406,
+   "line": 3418,
    "id": "E0215"
   },
   {
@@ -1954,7 +1954,7 @@
    "message": "Certificate record … not found",
    "status": 404,
    "file": "portal/server/samyak_v735_forms_certs_phones_engine.js",
-   "line": 3174,
+   "line": 3186,
    "id": "E0217"
   },
   {
@@ -2692,7 +2692,7 @@
    "message": "DB_UNAVAILABLE",
    "status": 0,
    "file": "portal/server/samyak_v12177_cert_sheet_import.js",
-   "line": 218,
+   "line": 239,
    "id": "E0299"
   },
   {
@@ -3664,7 +3664,7 @@
    "message": "Form … not found",
    "status": 404,
    "file": "portal/server/samyak_v735_forms_certs_phones_engine.js",
-   "line": 2680,
+   "line": 2692,
    "id": "E0407"
   },
   {
@@ -5626,7 +5626,7 @@
    "message": "mode must be one of:",
    "status": 400,
    "file": "portal/server/samyak_v1030_unified_transport_switch_and_queue_hygiene.js",
-   "line": 618,
+   "line": 623,
    "id": "E0625"
   },
   {
@@ -6751,7 +6751,7 @@
    "message": "Only HQ Certificate Authority / Sub-Admin / CMD can issue official certificates (Branch staff may click \"Step-1 Branch Verify\").",
    "status": 403,
    "file": "portal/server/samyak_v735_forms_certs_phones_engine.js",
-   "line": 3189,
+   "line": 3201,
    "id": "E0750"
   },
   {
@@ -8011,7 +8011,7 @@
    "message": "Primary database write failed — submission NOT dropped and NOT mirrored to Sheets. Please retry. (…)",
    "status": 503,
    "file": "portal/server/samyak_v735_forms_certs_phones_engine.js",
-   "line": 2030,
+   "line": 2042,
    "id": "E0890"
   },
   {
@@ -9865,7 +9865,7 @@
    "message": "Strict 5-Gate Certificate Check Failed: …",
    "status": 400,
    "file": "portal/server/samyak_v735_forms_certs_phones_engine.js",
-   "line": 3197,
+   "line": 3209,
    "id": "E1096"
   },
   {
@@ -9919,7 +9919,7 @@
    "message": "Student … not found",
    "status": 404,
    "file": "portal/server/samyak_v735_forms_certs_phones_engine.js",
-   "line": 3149,
+   "line": 3161,
    "id": "E1102"
   },
   {
@@ -11215,7 +11215,7 @@
    "message": "Unsupported certificate action: …",
    "status": 400,
    "file": "portal/server/samyak_v735_forms_certs_phones_engine.js",
-   "line": 3262,
+   "line": 3274,
    "id": "E1246"
   },
   {
@@ -13582,7 +13582,7 @@
    "message": "Set SAMYAK_CERT_SHEET_IMPORT_V12177=on before a real import. A dry run is always allowed.",
    "status": 409,
    "file": "portal/server/samyak_v12177_cert_sheet_import.js",
-   "line": 293,
+   "line": 314,
    "id": "E1509"
   },
   {
@@ -13735,7 +13735,7 @@
    "message": "",
    "status": 403,
    "file": "portal/server/samyak_v1030_unified_transport_switch_and_queue_hygiene.js",
-   "line": 688,
+   "line": 693,
    "id": "E1526"
   },
   {
@@ -13744,7 +13744,7 @@
    "message": "Only CMD (<email>) can execute the <= 10-Nov-2026 Fees Sheet Archive Split.",
    "status": 403,
    "file": "portal/server/samyak_v1030_unified_transport_switch_and_queue_hygiene.js",
-   "line": 689,
+   "line": 694,
    "id": "E1527"
   },
   {
@@ -13753,7 +13753,7 @@
    "message": "",
    "status": 403,
    "file": "portal/server/samyak_v1030_unified_transport_switch_and_queue_hygiene.js",
-   "line": 767,
+   "line": 772,
    "id": "E1528"
   },
   {
@@ -13762,7 +13762,7 @@
    "message": "Only CMD (<email>) can invoke the 1-Click <= 10-Nov Archive Restore Fallback.",
    "status": 403,
    "file": "portal/server/samyak_v1030_unified_transport_switch_and_queue_hygiene.js",
-   "line": 768,
+   "line": 773,
    "id": "E1529"
   },
   {
@@ -13771,7 +13771,7 @@
    "message": "",
    "status": 403,
    "file": "portal/server/samyak_v1030_unified_transport_switch_and_queue_hygiene.js",
-   "line": 821,
+   "line": 826,
    "id": "E1530"
   },
   {
@@ -13780,7 +13780,7 @@
    "message": "Only CMD (<email>) can execute the Admissions-2026 <= 10-Nov Zero-Due Archive Split.",
    "status": 403,
    "file": "portal/server/samyak_v1030_unified_transport_switch_and_queue_hygiene.js",
-   "line": 822,
+   "line": 827,
    "id": "E1531"
   },
   {
@@ -13789,7 +13789,7 @@
    "message": "",
    "status": 403,
    "file": "portal/server/samyak_v1030_unified_transport_switch_and_queue_hygiene.js",
-   "line": 901,
+   "line": 906,
    "id": "E1532"
   },
   {
@@ -13798,7 +13798,7 @@
    "message": "Only CMD (<email>) can invoke the 1-Click Admissions Archive Restore Fallback.",
    "status": 403,
    "file": "portal/server/samyak_v1030_unified_transport_switch_and_queue_hygiene.js",
-   "line": 902,
+   "line": 907,
    "id": "E1533"
   },
   {
@@ -13879,7 +13879,7 @@
    "message": "CMD only.",
    "status": 403,
    "file": "portal/server/samyak_v1030_unified_transport_switch_and_queue_hygiene.js",
-   "line": 1170,
+   "line": 1175,
    "id": "E1542"
   },
   {
@@ -13888,7 +13888,7 @@
    "message": "",
    "status": 403,
    "file": "portal/server/samyak_v1030_unified_transport_switch_and_queue_hygiene.js",
-   "line": 1102,
+   "line": 1107,
    "id": "E1543"
   },
   {
@@ -13897,7 +13897,7 @@
    "message": "Only CMD (<email>) can execute the Samyak Certificates Pending-Only Archive Split.",
    "status": 403,
    "file": "portal/server/samyak_v1030_unified_transport_switch_and_queue_hygiene.js",
-   "line": 1103,
+   "line": 1108,
    "id": "E1544"
   },
   {
@@ -13924,7 +13924,7 @@
    "message": "CMD only.",
    "status": 403,
    "file": "portal/server/samyak_v1030_unified_transport_switch_and_queue_hygiene.js",
-   "line": 1272,
+   "line": 1277,
    "id": "E1547"
   },
   {
@@ -13969,7 +13969,7 @@
    "message": "",
    "status": 403,
    "file": "portal/server/samyak_v1030_unified_transport_switch_and_queue_hygiene.js",
-   "line": 959,
+   "line": 964,
    "id": "E1552"
   },
   {
@@ -13978,7 +13978,7 @@
    "message": "Only CMD (<email>) can execute the Hisab Kitab Frozen Archive & Opening-Credit Baseline.",
    "status": 403,
    "file": "portal/server/samyak_v1030_unified_transport_switch_and_queue_hygiene.js",
-   "line": 960,
+   "line": 965,
    "id": "E1553"
   },
   {
@@ -13987,7 +13987,7 @@
    "message": "",
    "status": 403,
    "file": "portal/server/samyak_v1030_unified_transport_switch_and_queue_hygiene.js",
-   "line": 1032,
+   "line": 1037,
    "id": "E1554"
   },
   {
@@ -13996,7 +13996,7 @@
    "message": "Only CMD (<email>) can restore Hisab Kitab from its Frozen Archive.",
    "status": 403,
    "file": "portal/server/samyak_v1030_unified_transport_switch_and_queue_hygiene.js",
-   "line": 1033,
+   "line": 1038,
    "id": "E1555"
   },
   {
@@ -14023,7 +14023,7 @@
    "message": "Only CMD (Manish Mittal) can approve, reject, or settle a flagged older payment screenshot.",
    "status": 0,
    "file": "portal/server/samyak_v735_forms_certs_phones_engine.js",
-   "line": 2704,
+   "line": 2716,
    "id": "E1558"
   },
   {
@@ -14113,7 +14113,7 @@
    "message": "",
    "status": 403,
    "file": "portal/server/samyak_v1030_unified_transport_switch_and_queue_hygiene.js",
-   "line": 589,
+   "line": 594,
    "id": "E1568"
   },
   {
@@ -14122,7 +14122,7 @@
    "message": "Sync Transport & Fallback Switch telemetry is restricted to CMD.",
    "status": 403,
    "file": "portal/server/samyak_v1030_unified_transport_switch_and_queue_hygiene.js",
-   "line": 590,
+   "line": 595,
    "id": "E1569"
   },
   {
@@ -14131,7 +14131,7 @@
    "message": "",
    "status": 403,
    "file": "portal/server/samyak_v1030_unified_transport_switch_and_queue_hygiene.js",
-   "line": 610,
+   "line": 615,
    "id": "E1570"
   },
   {
@@ -14140,7 +14140,7 @@
    "message": "Only CMD (<email>) can switch the Sheets sync transport or trigger fallback.",
    "status": 403,
    "file": "portal/server/samyak_v1030_unified_transport_switch_and_queue_hygiene.js",
-   "line": 611,
+   "line": 616,
    "id": "E1571"
   },
   {
@@ -14257,7 +14257,7 @@
    "message": "",
    "status": 403,
    "file": "portal/server/samyak_v1030_unified_transport_switch_and_queue_hygiene.js",
-   "line": 804,
+   "line": 809,
    "id": "E1584"
   },
   {
@@ -14266,7 +14266,7 @@
    "message": "Admissions <= 10-Nov Zero-Due Archive status is restricted to CMD and Shankar.",
    "status": 403,
    "file": "portal/server/samyak_v1030_unified_transport_switch_and_queue_hygiene.js",
-   "line": 805,
+   "line": 810,
    "id": "E1585"
   },
   {
@@ -14275,7 +14275,7 @@
    "message": "",
    "status": 403,
    "file": "portal/server/samyak_v1030_unified_transport_switch_and_queue_hygiene.js",
-   "line": 670,
+   "line": 675,
    "id": "E1586"
   },
   {
@@ -14284,7 +14284,7 @@
    "message": "Fees <= 10-Nov Archive Split status is restricted to CMD and Shankar.",
    "status": 403,
    "file": "portal/server/samyak_v1030_unified_transport_switch_and_queue_hygiene.js",
-   "line": 671,
+   "line": 676,
    "id": "E1587"
   },
   {
@@ -14293,7 +14293,7 @@
    "message": "",
    "status": 403,
    "file": "portal/server/samyak_v1030_unified_transport_switch_and_queue_hygiene.js",
-   "line": 938,
+   "line": 943,
    "id": "E1588"
   },
   {
@@ -14302,7 +14302,7 @@
    "message": "Hisab Kitab Opening-Credit Baseline status is restricted to CMD and Shankar.",
    "status": 403,
    "file": "portal/server/samyak_v1030_unified_transport_switch_and_queue_hygiene.js",
-   "line": 939,
+   "line": 944,
    "id": "E1589"
   },
   {
@@ -14311,7 +14311,7 @@
    "message": "",
    "status": 403,
    "file": "portal/server/samyak_v1030_unified_transport_switch_and_queue_hygiene.js",
-   "line": 1059,
+   "line": 1064,
    "id": "E1590"
   },
   {
@@ -14320,7 +14320,7 @@
    "message": "3-Workbook Smart Slimming telemetry is restricted to CMD and Shankar.",
    "status": 403,
    "file": "portal/server/samyak_v1030_unified_transport_switch_and_queue_hygiene.js",
-   "line": 1060,
+   "line": 1065,
    "id": "E1591"
   },
   {
@@ -16075,7 +16075,7 @@
    "message": "",
    "status": 403,
    "file": "portal/server/samyak_v1030_unified_transport_switch_and_queue_hygiene.js",
-   "line": 1082,
+   "line": 1087,
    "id": "E1786"
   },
   {
@@ -16084,7 +16084,7 @@
    "message": "Certificates Pending-Only Slimming telemetry is restricted to CMD and authorized Portal Audit.",
    "status": 403,
    "file": "portal/server/samyak_v1030_unified_transport_switch_and_queue_hygiene.js",
-   "line": 1083,
+   "line": 1088,
    "id": "E1787"
   },
   {
@@ -17929,7 +17929,7 @@
    "message": "",
    "status": 503,
    "file": "portal/server/samyak_v735_forms_certs_phones_engine.js",
-   "line": 2029,
+   "line": 2041,
    "id": "E1992"
   },
   {
