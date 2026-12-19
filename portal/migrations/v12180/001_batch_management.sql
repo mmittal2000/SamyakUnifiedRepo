@@ -1,6 +1,6 @@
 -- v12.1.80 — Batch Management (CMD 19-Dec-2026): extend the one batch store + three new tables.
 --
--- APPLIED on live 19-Dec-2026 ~12:35 IST with CMD's yes ("Yes, add them"), before v12.1.80 went live: dry run (BEGIN … ROLLBACK)
+-- APPLIED on live 19-Dec-2026 ~12:28 IST with CMD's yes ("Yes, add them"), before v12.1.80 went live: dry run (BEGIN … ROLLBACK)
 -- first, then COMMIT, then a second dry run that changed nothing. Checks: student_batches_v12163 16 → 30 columns, 3 rows and their
 -- values unchanged (md5), the 3 new tables present, audit UPDATE refused; fee_receipts 2,631 / ₹1,53,90,315, canonical fees paid
 -- ₹17,04,24,497 and admissions 47,423 unchanged. The server also runs the same statements at first use (ensureSchemaV12180,
