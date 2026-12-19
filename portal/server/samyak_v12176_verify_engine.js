@@ -19,6 +19,7 @@ const VER_V12176 = 'v12.1.76';
 const GATE_V12176 = 196;
 const STAGES_V12176 = Object.freeze(['ACCOUNTS', 'BRANCH', 'ARPITA', 'CMD']);   // table check values; only ACCOUNTS + CMD answer now
 const EV = require('./samyak_v12176_verify_evidence_engine');
+const CARDS_V12181 = require('./samyak_v12181_verify_cards');   // v12.1.81 (Gate 200): what differs + open the entry (pure)
 
 function cleanStr(v) { return v == null ? '' : String(v).replace(/\u0000/g, '').trim(); }
 function cleanLow(v) { return cleanStr(v).toLowerCase(); }
@@ -169,17 +170,27 @@ function withStateV12176(row) {
   return Object.assign(row, { answers, answer: latest });
 }
 // One shared read of the items + answers per instance for 15 s; an answer clears it.
+// v12.1.81 (Gate 200): the last good rows are served while a refresh runs (as the classification cache does), so a
+// busy pool (PG_POOL_FAST_GUARD_V983_6500MS on a fresh instance) no longer fails a load that has rows to show. After
+// an answer (clearAllCacheV12176) the next load waits for fresh rows, so the person sees their own answer.
 const ALL_TTL_MS_V12176 = 15000;
-let allCacheV12176 = { at: 0, p: null };
+let allCacheV12176 = { at: 0, rows: null, p: null, dirty: false };
+function copyRowsV12176(rows) { return rows.map((r) => Object.assign({}, r)); }
 function loadAllCachedV12176(pool) {
-  const now = Date.now();
-  if (allCacheV12176.p && now - allCacheV12176.at < ALL_TTL_MS_V12176) return allCacheV12176.p.then((rows) => rows.map((r) => Object.assign({}, r)));
-  const p = loadItemsWithStateV12176(pool);
-  allCacheV12176 = { at: now, p };
-  p.catch(() => { if (allCacheV12176.p === p) allCacheV12176 = { at: 0, p: null }; });
-  return p.then((rows) => rows.map((r) => Object.assign({}, r)));
+  const c = allCacheV12176;
+  if (c.rows && !c.dirty && Date.now() - c.at < ALL_TTL_MS_V12176) return Promise.resolve(copyRowsV12176(c.rows));
+  if (!c.p) {
+    const p = loadItemsWithStateV12176(pool).then((rows) => {
+      if (allCacheV12176.p === p) allCacheV12176 = { at: Date.now(), rows, p: null, dirty: false };
+      return rows;
+    });
+    p.catch(() => { if (allCacheV12176.p === p) allCacheV12176.p = null; });   // handled here: a stale answer may have no waiter
+    c.p = p;
+  }
+  if (c.rows && !c.dirty) return Promise.resolve(copyRowsV12176(c.rows));   // stale while the refresh runs
+  return c.p.then(copyRowsV12176);
 }
-function clearAllCacheV12176() { allCacheV12176 = { at: 0, p: null }; }
+function clearAllCacheV12176() { allCacheV12176 = { at: 0, rows: allCacheV12176.rows, p: null, dirty: true }; }
 
 // The evidence classification reads the live forms / screenshots / admissions behind each item: heavier, so one
 // shared result per instance for 10 minutes (served stale while a refresh runs). Answers never change it.
@@ -198,16 +209,20 @@ function classifiedCachedV12176(pool) {
   const fresh = classCacheV12176.data && now - classCacheV12176.at < CLASS_TTL_MS_V12176;
   if (fresh) return Promise.resolve(classCacheV12176.data);
   if (!classCacheV12176.p) {
-    classCacheV12176.p = classifyFreshV12176(pool)
+    const p = classifyFreshV12176(pool)
       .then((d) => { classCacheV12176 = { at: Date.now(), data: d, p: null }; return d; })
       .catch((e) => { classCacheV12176.p = null; throw e; });
+    p.catch(() => {});   // v12.1.81: while stale data is served nobody waits on the refresh — its failure is handled, not unhandled
+    classCacheV12176.p = p;
   }
   return classCacheV12176.data ? Promise.resolve(classCacheV12176.data) : classCacheV12176.p;
 }
 function clearClassCacheV12176() { classCacheV12176 = { at: 0, data: null, p: null }; }
 
-/** Plain card for the screen. Names / IDs only where the person needs them to look the entry up. */
-function publicItemV12176(item, cls, v) {
+/** Plain card for the screen. Names / IDs only where the person needs them to look the entry up.
+ *  v12.1.81: with the evidence context, the card also carries `compare` (both entries, field by field, ₹ effect,
+ *  where to open each entry — samyak_v12181_verify_cards.js). */
+function publicItemV12176(item, cls, v, ctx) {
   const a = item.answer;
   const card = (cls && cls.card) || {};
   return {
@@ -217,7 +232,8 @@ function publicItemV12176(item, cls, v) {
     proof: cls ? cls.proof.map((p) => EV.PROOF_TEXT_V12176[p]).filter(Boolean) : [],
     hasTwin: Boolean(item.dup_of), refType: item.ref_type,
     settled: Boolean(cls && cls.settled), canAnswer: Boolean(v.answers && !v.viewAs && cls && cls.category === 'REAL_CONFLICT'),
-    answer: a ? { answer: a.answer, note: a.note, by: a.by, at: a.at } : null
+    answer: a ? { answer: a.answer, note: a.note, by: a.by, at: a.at } : null,
+    compare: ctx ? CARDS_V12181.verifyCompareV12181(item, ctx) : undefined
   };
 }
 
@@ -256,7 +272,23 @@ function writesStateV12176() {
 }
 function decisionItemV12176(it, cls, data, v) {
   const card = EV.decisionCardV12176(it, cls, data.ctx);
-  return Object.assign({ id: it.item_id, kind: cls.decision.kind, state: cls.decision.state, category: cls.category, partnerJv: Boolean(cls.partner), canDecide: Boolean(v.answers && !v.viewAs && cls.decision.kind === 'ASK'), answer: decisionOfAnswerV12176(it.answer) }, card);
+  const out = Object.assign({ id: it.item_id, kind: cls.decision.kind, state: cls.decision.state, category: cls.category, partnerJv: Boolean(cls.partner), canDecide: Boolean(v.answers && !v.viewAs && cls.decision.kind === 'ASK'), answer: decisionOfAnswerV12176(it.answer) }, card);
+  // v12.1.81 (Gate 200): cards a person decides say what differs and open each entry ("this entry" vs "clashes with")
+  if (cls.decision.kind === 'ASK') out.compare = CARDS_V12181.verifyCompareV12181(it, data.ctx, compareIdsV12181(it, card));
+  return out;
+}
+/** The two entries a decision card is about: its subject and what it clashes with (else the item's other entry). */
+function compareIdsV12181(it, card) {
+  if (it.ref_type === 'STUDENT') return { aId: it.ref_id, bId: it.dup_of || '' };
+  const aId = cleanStr((card && card.what && card.what.formId) || it.ref_id);
+  const bId = (card && card.clash && cleanStr(card.clash.formId)) || [it.ref_id, it.dup_of].map(cleanStr).filter((x) => x && x !== aId)[0] || '';
+  return { aId, bId };
+}
+/** A busy database (the index.js pool guard or a connect / statement timeout) — answered 503 "busy, try again". */
+function isPoolBusyErrorV12181(e) {
+  if (!e) return false;
+  if (e.code === '57014') return true;   // statement cancelled (statement_timeout)
+  return /PG_POOL_FAST_GUARD_V983_\d+MS|timeout exceeded when trying to connect|Query read timeout|statement timeout|Connection terminated due to connection timeout/i.test(cleanStr(e.message));
 }
 async function auditRowsV12176(pool) {
   const r = await pool.query(`/*q:v12176-audit samyak:heavy-read*/ SELECT fix_batch, table_name, record_id, action, change_json, reason, created_at
@@ -323,6 +355,13 @@ function mountV12176Routes(app, deps = {}) {
       return await fn(req, res, v, pool);
     } catch (e) {
       if (e && e.http) return res.status(e.http).json({ ok: false, code: e.code, error: cleanStr(e.message) });
+      // v12.1.81 (Gate 200): a busy pool is not a server error — 503 "busy, try again" (soft routes: 200 ok:false as before)
+      if (isPoolBusyErrorV12181(e)) {
+        console.warn('[V12176_ROUTE_BUSY]', req.method, req.path, cleanStr(e && e.message).slice(0, 80));
+        if (opts.soft) return fail(503, 'Verify is busy — try again in a few seconds.');
+        res.setHeader('Retry-After', '5');
+        return res.status(503).json({ ok: false, busy: true, code: 'VERIFY_BUSY_V12181', error: 'Verify is busy — try again in a few seconds.' });
+      }
       console.error('[V12176_ROUTE_ERR]', req.method, req.path, cleanStr(e && e.message).slice(0, 160));
       return fail(500, 'Verify: could not load — try again.');
     }
@@ -373,7 +412,7 @@ function mountV12176Routes(app, deps = {}) {
     counts.matched = list.length;
     return res.json({
       ok: true, version: VER_V12176, category, tab, group, view, counts, offset, limit, isCmd: v.isCmd, viewAs: v.viewAs,
-      items: list.slice(offset, offset + limit).map((x) => publicItemV12176(x.it, x.cls, v))
+      items: list.slice(offset, offset + limit).map((x) => publicItemV12176(x.it, x.cls, v, data.ctx))
     });
   }, { verifier: true }));
 
@@ -539,5 +578,6 @@ function startV12176BootJobs(deps = {}) {
 module.exports = {
   VER_V12176, GATE_V12176, STAGES_V12176, SCHEMA_SQL_V12176,
   mountV12176Routes, startV12176BootJobs, ensureSchemaV12176,
-  viewerV12176, withStateV12176, clearAllCacheV12176, decisionOfAnswerV12176, writesStateV12176, clearClassCacheV12176, publicItemV12176, categoriesForViewerV12176, brKey, personKey
+  viewerV12176, withStateV12176, clearAllCacheV12176, decisionOfAnswerV12176, writesStateV12176, clearClassCacheV12176, publicItemV12176, categoriesForViewerV12176, brKey, personKey,
+  loadAllCachedV12176, isPoolBusyErrorV12181, compareIdsV12181
 };

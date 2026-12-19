@@ -1524,4 +1524,26 @@ CMD, 19-Dec-2026 11:34–11:51 IST: a separate, fully working Batch Management t
 | Client tab | `samyak-v12180-batches.js` | `GET /api/v12180/batches-meta` not `ok` | No "📚 Batches" pin (partners never see it); sheet never hides the page; no `window.prompt` | — |
 | Robot (R-REL-01) | `samyak_release_full_coverage_robot.js` `nav()` | Batch sheet open | Closed the way a menu tap closes it | — |
 
+## 60. v12.1.81 Verify cards say what differs + open the entry (Gate 200) — **IN BUILD** (branch `fix/v12.1.81-verify-cards` off `6f51f2b`; NOT DEPLOYED)
+
+Staff via the CMD, 19-Dec-2026: "it is not clearly mentioned what the actual discrepancy is … the corresponding entry should open directly". Module `portal/server/samyak_v12181_verify_cards.js` (pure). Bible §2.55.
+
+| Rule | Where | Trigger | Outcome | Override |
+|---|---|---|---|---|
+| **Card says what differs** | `verifyCompareV12181` → `compare` on `GET /api/v12176/verify/decisions` (cards with `kind: 'ASK'`) and `GET /api/v12176/verify/list` | a Verify card | Both entry IDs; one row per field with both values and `same` (`true` / `false` / `null` when one side is blank); `differ` / `match` labels; `summaryEn` with both values; short Hindi `summaryHi` | — |
+| Fields compared: forms | `FORM_FIELDS_V12181` | — | Amount, payment date, student / title, student ID, receipt no., UTR, Hisab no. (`HK-YYMMDD-NNNN`), branch, entered by. Names compared on the letters-only key (initials prefix like "JP - " ignored); IDs / UTR / receipt no. on letters + digits | — |
+| Fields compared: two student IDs | `STUDENT_FIELDS_V12181` | `ref_type = STUDENT` | Student, mobile (same / different only), course, branch, paid on this ID, ID created on, created by | — |
+| Which two entries a decision card compares | `compareIdsV12181` | ASK card | "This entry" = the card's subject (`what.formId`, the held entry); other = `clash.formId`, else the item's other entry | — |
+| ₹ effect | `moneyEffectV12181` | list card | Held vs live: same money → nothing changes / two payments → ₹X more counted. Both live: same money → totals drop by ₹X / two payments → nothing changes. Student IDs: extra ID's payments belong on the kept ID | — |
+| **No email / phone sent** | `safeTextV12181`, `safeIdV12181`, `publicEntryV12181` | any card | Email → name part; mobile in free text → `••••` + last 4; an admission's mobile is sent as `hidden` | None |
+| **Open = existing screen only** | client `openEntry` (`samyak-v12176-verify.js`) | tap an entry ID | `FORM` (live form) → Students → Submitted Forms, search = ID, all dates / branches, row expanded (`jumpAndResolveV760`) · `RECEIPT` → the same row (🧾 button there) · `STUDENT` → Student 360 (`openStudent360ModalV12144`, else Directory search) · `DETAILS` (held / missing entry) → full entry in the card, read-only, with the reason. The screen applies the person's own access; no new data route | — |
+| Digital fee receipt pause kept | client | receipt link | Never calls `/api/v12132/receipts/*` or `/verify-receipt/:receiptNo` (HTTP 403 pause) or the A4 receipt renderer | CMD only (existing rule) |
+| **Busy pool = 503** | `mountV12176Routes` guard, `isPoolBusyErrorV12181` | `PG_POOL_FAST_GUARD_V983_<ms>MS`, connect timeout, statement timeout (`57014`) | `503` `{ ok:false, busy:true, code:'VERIFY_BUSY_V12181', error:'Verify is busy — try again in a few seconds.' }`, `Retry-After: 5`. Badge (`/count`, soft) stays `200 ok:false`. Other errors stay `500` | — |
+| Stale-while-refresh item read | `loadAllCachedV12176` | item cache (15 s) expired | Last good rows served while one refresh runs; a failed refresh is handled (no unhandled rejection), same for `classifiedCachedV12176` | — |
+| Fresh after an answer | `clearAllCacheV12176` | decide / answer / approve-all saved | Next load waits for fresh rows (no stale list without the person's answer); busy → `503` | — |
+| **Verify never opens by itself** (TKT-2026-1218) | client `refreshCount` | count arrives with items waiting | Pin + badge only; the panel opens only from the pin (no once-per-session auto-open, `s176AutoOpened` removed) | — |
+| **Any route change closes Verify** (TKT-2026-1218) | client `hookRouteClose`, `closeOnRoute` | `hashchange`, `popstate`, any `window.navV700` call | Panel closes, the stage shows again, the navigation runs as before; other wrappers' markers are copied so no re-wrap loop | — |
+| **Don't show what a viewer can't act on** (TKT-2026-1216) | client `visibleCats`, `tabsHtml` | non-CMD viewer (Shankar, Sub-Admins) | The evidence groups (Proven / Partner-JV / Release, CMD settle only) are hidden; tabs with 0 items are hidden instead of disabled. CMD sees all groups | — |
+| Unchanged | `viewerV12176`, decide / answer routes | — | Verify seen / answered only by Shankar, Sub-Admins (Monika, Meghna), CMD; answers append-only; `SAMYAK_V12176_SETTLE_WRITES` OFF, `SAMYAK_V12176_AUTO_VERIFY_TWINS` preview; no new DB write | CMD |
+
 GAS `@352` frozen; the digital fee receipt pause is untouched.
