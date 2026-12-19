@@ -343,8 +343,10 @@ samyakV12163.mountV12163Routes(app, { getPool: () => pool, samyakV700 });
 // daily read-only portal ↔ Sheet ↔ Hisab mismatch check. CMD-only routes (verified cookie identity).
 const samyakV12177CashToHo = require('./samyak_v12177_cash_to_ho_sheet_sync');
 const samyakV12177TruthWatch = require('./samyak_v12177_sheet_truth_watch');
+const samyakV12179SheetPresence = require('./samyak_v12179_sheet_presence'); // v12.1.79: read-only Sheet presence check (CMD 19-Dec-2026)
 samyakV12177CashToHo.mountCashToHoSheetSyncRoutesV12177(app, { getPool: () => pool });
 samyakV12177TruthWatch.mountSheetTruthWatchRoutesV12177(app, { getPool: () => pool });
+samyakV12179SheetPresence.mountSheetPresenceRoutesV12179(app, { getPool: () => pool });
 // v12.1.77: new custodian ledger rows → the custodian's Hisab Kitab tab (Sheets API v4, claim in the push log, idempotent
 // by id, backlog gated). CMD-only read-only backlog list: GET /api/v12177/hisab-push/backlog.
 const samyakV12177HisabPush = require('./samyak_v12177_hisab_push');
@@ -1284,6 +1286,13 @@ samyakV12177HisabPush.startHisabPushV12177({
   }
 });
 samyakV12177TruthWatch.startSheetTruthWatchV12177({
+  getPool: () => pool,
+  isLeader: async () => {
+    try { return await require('./samyak_v12136_global_truth_lock_engine').isActiveRevisionWorkerLeaderV12136(pool); } catch (_e) { return false; }
+  }
+});
+// v12.1.79: Sheet presence check — reads the Fees NEW / DUE / Exp tabs and the Hisab Kitab tabs (GET only), active revision only.
+samyakV12179SheetPresence.startSheetPresenceWorkerV12179({
   getPool: () => pool,
   isLeader: async () => {
     try { return await require('./samyak_v12136_global_truth_lock_engine').isActiveRevisionWorkerLeaderV12136(pool); } catch (_e) { return false; }

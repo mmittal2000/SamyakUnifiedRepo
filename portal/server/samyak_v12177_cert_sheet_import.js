@@ -22,7 +22,10 @@
  *   - the Sheet row number is already held by another SMYK row (enrolment ID edited in the Sheet after import);
  *   - the same enrolment ID + course + Sheet timestamp is already in PG (rows shifted in the Sheet);
  *   - an open (not ISSUED) application already exists for the same enrolment ID + course (e.g. filed in the portal);
- *   - the row was appended by the portal's own write-through (status 'Submitted (PORTAL_V1218)');
+ *   - the row was appended by the portal's own write-through (status 'Submitted (PORTAL_V<n>)', e.g. V855 / V1218 — v12.1.79);
+ *   - the same enrolment ID + course (case / spaces / punctuation ignored) is already in PG, any stage, within 7 days (v12.1.79);
+ *   - look-alikes (v12.1.79; listed as lookRowNumbers for a person, never inserted): the same student has any PG certificate
+ *     within 7 days, or an ISSUED certificate whose course contains / is contained in this course ('Banking' ⊂ 'Banking Diploma');
  *   - the row has no enrolment ID (cannot be validated).
  *
  * Switch: SAMYAK_CERT_SHEET_IMPORT_V12177 = off | dryrun (default) | on
@@ -47,6 +50,9 @@ let bgTimerV12177 = null;
 
 function cleanStr(v) { return String(v == null ? '' : v).trim(); }
 function cleanLow(v) { return cleanStr(v).toLowerCase(); }
+// v12.1.79: course text compared without case, spaces or punctuation ('CAP ( Certified … )' = 'cap (certified …)').
+function courseKeyV12179(v) { return cleanLow(v).replace(/[^a-z0-9]+/g, ''); }
+const SAME_COURSE_DAYS_V12179 = 7;
 
 function importModeV12177(env = process.env) {
   const m = cleanLow(env.SAMYAK_CERT_SHEET_IMPORT_V12177);
@@ -95,7 +101,8 @@ function mapSheetRowV12177(r, rowNumber) {
   const fullName = c(5);
   if (!eid && !fullName) return { skip: 'BLANK' };
   if (!eid) return { skip: 'NO_ENROLMENT_ID' };
-  if (/PORTAL_V1218/i.test(c(30))) return { skip: 'PORTAL_WRITE_THROUGH_ROW' };
+  // v12.1.79: every portal write-through row is marked 'Submitted (PORTAL_V<n>)' (V855 staff form, V1218 sync) — all are already in PG.
+  if (/PORTAL_V\d+/i.test(c(30))) return { skip: 'PORTAL_WRITE_THROUGH_ROW' };
   const ts = c(1);
   const submitMs = parseSheetTimestampMsV12177(ts);
   return {
@@ -174,7 +181,7 @@ async function planCertSheetImportV12177(pool, sheetRows) {
   const eids = Array.from(new Set(mapped.map((c) => c.enrollmentId)));
   const ex = await pool.query(
     `/*q:v12177-cert-sheet-import-plan*/ SELECT cert_uid, sheet_key, row_number, UPPER(TRIM(enrollment_id)) AS eid,
-            LOWER(TRIM(cert_course)) AS course, queue_stage, COALESCE(row_json->>'timestamp', '') AS ts
+            LOWER(TRIM(cert_course)) AS course, queue_stage, COALESCE(row_json->>'timestamp', '') AS ts, submit_ms
        FROM mumbai_certificates_v34
       WHERE cert_uid = ANY($1::text[])
          OR (sheet_key = 'SMYK' AND row_number = ANY($2::int[]))
@@ -185,14 +192,21 @@ async function planCertSheetImportV12177(pool, sheetRows) {
   const smykRowTaken = new Set();
   const sameStamp = new Set();
   const openApp = new Set();
+  const recentSameCourse = new Map(); // v12.1.79: eid|course-key → [submit ms] of every PG row, any stage (an ISSUED portal certificate too)
+  const byStudent = new Map(); // v12.1.79: eid → [{ ms, courseKey, issued }] for the look-alike guards
   for (const e of (ex && ex.rows) || []) {
     byUid.add(cleanStr(e.cert_uid));
     if (cleanStr(e.sheet_key).toUpperCase() === 'SMYK' && Number(e.row_number) > 0) smykRowTaken.add(Number(e.row_number));
     const k = cleanStr(e.eid) + '|' + cleanLow(e.course);
     if (cleanStr(e.ts)) sameStamp.add(k + '|' + cleanLow(e.ts));
     if (cleanStr(e.queue_stage).toUpperCase() !== 'ISSUED') openApp.add(k);
+    const ms = Number(e.submit_ms) || 0;
+    if (ms > 0) { const rk = cleanStr(e.eid) + '|' + courseKeyV12179(e.course); if (!recentSameCourse.has(rk)) recentSameCourse.set(rk, []); recentSameCourse.get(rk).push(ms); }
+    if (!byStudent.has(cleanStr(e.eid))) byStudent.set(cleanStr(e.eid), []);
+    byStudent.get(cleanStr(e.eid)).push({ ms, courseKey: courseKeyV12179(e.course), issued: cleanStr(e.queue_stage).toUpperCase() === 'ISSUED' });
   }
   const toInsert = [];
+  const lookRows = [];
   const seenInPass = new Set();
   for (const c of mapped) {
     const k = c.enrollmentId + '|' + cleanLow(c.certCourse);
@@ -200,11 +214,18 @@ async function planCertSheetImportV12177(pool, sheetRows) {
     if (smykRowTaken.has(c.rowNumber)) { bump('ROW_NUMBER_ALREADY_IN_PG'); continue; }
     if (c.timestamp && sameStamp.has(k + '|' + cleanLow(c.timestamp))) { bump('SAME_APPLICATION_IN_PG'); continue; }
     if (openApp.has(k)) { bump('OPEN_APPLICATION_IN_PG'); continue; }
+    const cMs = Number(c.submitMs) || 0;
+    const near = recentSameCourse.get(c.enrollmentId + '|' + courseKeyV12179(c.certCourse)) || [];
+    if (cMs > 0 && near.some((ms) => Math.abs(ms - cMs) <= SAME_COURSE_DAYS_V12179 * 86400000)) { bump('SAME_COURSE_RECENT_IN_PG'); continue; }
+    // v12.1.79 look-alikes: not imported, listed by Sheet row number for a person to check (no duplicate is ever created).
+    const mine = byStudent.get(c.enrollmentId) || []; const ck = courseKeyV12179(c.certCourse);
+    if (cMs > 0 && mine.some((x) => x.ms > 0 && Math.abs(x.ms - cMs) <= SAME_COURSE_DAYS_V12179 * 86400000)) { bump('SAME_STUDENT_RECENT_IN_PG'); lookRows.push(c.rowNumber); continue; }
+    if (ck && mine.some((x) => x.issued && x.courseKey && (x.courseKey.includes(ck) || ck.includes(x.courseKey)))) { bump('SIMILAR_COURSE_ISSUED_IN_PG'); lookRows.push(c.rowNumber); continue; }
     if (seenInPass.has(k + '|' + cleanLow(c.timestamp))) { bump('DUPLICATE_IN_SHEET'); continue; }
     seenInPass.add(k + '|' + cleanLow(c.timestamp));
     toInsert.push(c);
   }
-  return { toInsert, skipped, scanned: (sheetRows || []).length };
+  return { toInsert, skipped, lookRows, scanned: (sheetRows || []).length };
 }
 
 /**
@@ -231,7 +252,7 @@ async function runCertSheetImportV12177(pool, opts = {}) {
       const plan = await planCertSheetImportV12177(pool, sheet.rows);
       const out = { ok: true, mode, dryRun, reason: opts.reason || 'MANUAL', sheetLastRow: sheet.lastRow, scanned: plan.scanned, skipped: plan.skipped,
         wouldImport: plan.toInsert.length, imported: 0, blockedBySwitch: 0, failed: 0,
-        newRowNumbers: plan.toInsert.map((c) => c.rowNumber).slice(0, 200) };
+        newRowNumbers: plan.toInsert.map((c) => c.rowNumber).slice(0, 200), lookRowNumbers: (plan.lookRows || []).slice(0, 200) };
       if (!dryRun) {
         if (typeof opts.upsertCert !== 'function') throw new Error('upsertCert missing');
         for (const c of plan.toInsert.slice(0, MAX_INSERTS_PER_PASS_V12177)) {
@@ -323,6 +344,8 @@ module.exports = {
   importWindowV12177,
   certSheetIdV12177,
   parseSheetTimestampMsV12177,
+  courseKeyV12179,
+  SAME_COURSE_DAYS_V12179,
   mapSheetRowV12177,
   readCertSheetTailV12177,
   planCertSheetImportV12177,

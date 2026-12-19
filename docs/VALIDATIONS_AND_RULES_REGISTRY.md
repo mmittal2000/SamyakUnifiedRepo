@@ -1437,3 +1437,30 @@ CMD rule, 19-Dec-2026: area names repeat across cities. `RJ - Ajmer - Vaishali N
 | Left as is (data-dependent) | KPI `LIKE ('%'||$n||'%')` on the viewer's own full branch name in `samyak_v1110_*` and `samyak_v1150_*`; `samyak_v1210_*` branch filter; free-text search boxes; dead list `samyak_v880_*` 82–88 | — | City-qualified full names only; listed for a later pass | — |
 
 No migration, no DB write, no env flag. GAS `@352` frozen; the digital fee receipt pause is untouched. Kanha error catalog rebuilt (2,250 entries).
+
+## 58. v12.1.79 Sheet presence check (Gate 198) — **LIVE** (00895-xij, tag `v12179`, build `6f51f2b`, 100% since 19-Dec-2026 14:53 IST; R-REL-01 GREEN; certificate import switch stays OFF — hourly import through CMD's account)
+
+CMD, 19-Dec-2026: "Fix the Sheets" → "Yes, read and list" → "Yes, do 79". Module `portal/server/samyak_v12179_sheet_presence.js`. Bible §2.53.
+
+| Rule | Where | Trigger | Outcome | Override |
+|---|---|---|---|---|
+| **Read-only towards the Sheets** | `samyak_v12179_sheet_presence.js` | every run | `GET` only (`values`, `values:batchGet`) on the Fees workbook tabs `NEW` / `DUE` / `Exp` and the Hisab Kitab tabs, with the compute service account token. No append / update / clear, no GAS call. | None |
+| Only write = its own table | `samyak_sheet_presence_v12179` (`item_key` PK) | each check | Upsert one row per checked entry. No fee, receipt, cash, custodian or outbox record is touched. | `SAMYAK_SHEET_PRESENCE_V12179=off` |
+| Which entries are checked | `FORMS_ROWS_SQL_V12179` · `HISAB_ROWS_SQL_V12179` | — | The same entries the v12.1.77 mismatch check calls missing: last 30 days, older than 2 h, same exclusions | — |
+| `FOUND`: new admission / due fee | `matchFeeFormV12179` | portal form vs `NEW` / `DUE` row | Same Student ID or same 8-letter name key, date ±3 days, same amount when the tab has an amount column | — |
+| `FOUND`: expense | `matchExpFormV12179` | portal expense vs `Exp` row | Portal form ID on the row; or same amount, date ±3 days and the same branch by area + city (`sameBranchV12178`) | — |
+| `FOUND`: Hisab | `matchHisabEntryV12179` | `custodian_ledger_v12163` entry vs Hisab tab row | Portal reference on the row; or same direction and amount, date ±2 days | — |
+| One Sheet row, one entry | `used` set in each matcher | two portal entries look alike | A Sheet row vouches for one portal entry only; the other is not `FOUND` | — |
+| `NEEDS_LOOK` | all matchers | student / amount found but date, amount or branch differs | Listed for a person to decide; still counted as missing by the alarm | — |
+| `NOT_FOUND` | all matchers | nothing like it on the tab | Listed; still counted as missing. Sending it to the Sheet needs the CMD's yes. | CMD only |
+| `LAYOUT` | header mapping | tab header unreadable | Nothing guessed; still counted as missing | — |
+| **Alarm skips `FOUND` only** | `samyak_v12177_sheet_truth_watch.js` `computeSheetMismatchV12177` (`withBeforeGroupByV12179`, `notFoundOnSheetSqlV12179`) | daily / on-demand mismatch count | Forms and Hisab counts skip entries with status `FOUND`. Answer adds `sheetPresenceV12179`. If the table is missing or the switch is off, the old counts are used. | `SAMYAK_SHEET_PRESENCE_V12179=off` |
+| Route | `GET /api/v12179/sheet-presence` | non-CMD caller | `403`. CMD gets the last result; `?run=1` runs a fresh read-only check. | — |
+| Worker | `startSheetPresenceWorkerV12179` | boot | Active revision only; first run ~4 min after boot, then every 30 min; not in tests / `DISABLE_BG_WORKERS=1` | `SAMYAK_SHEET_PRESENCE_V12179=off` |
+| **Certificate import skips the portal's own rows** | `samyak_v12177_cert_sheet_import.js` `mapSheetRowV12177` | 'Smyk Certificate' row marked `Submitted (PORTAL_V<n>)` (V855, V1218, …) | Skipped `PORTAL_WRITE_THROUGH_ROW`; never inserted | — |
+| Certificate import: same course recently in PG | `planCertSheetImportV12177` | same enrolment ID + course (case / spaces / punctuation ignored) in `mumbai_certificates_v34`, any stage, within 7 days | Skipped `SAME_COURSE_RECENT_IN_PG` | — |
+| **Certificate import: look-alikes are listed, never inserted** | `planCertSheetImportV12177` (`lookRowNumbers`) | same student has any PG certificate within 7 days, or an ISSUED one whose course contains / is contained in this course | Not inserted; counted (`SAME_STUDENT_RECENT_IN_PG`, `SIMILAR_COURSE_ISSUED_IN_PG`) and listed by Sheet row number only | A person checks the row |
+| Certificate import switch-on (CMD 19-Dec-2026 10:33 IST "Switch certificates on") | `SAMYAK_CERT_SHEET_IMPORT_V12177=on` | — | Set only with the v12.1.79 deploy (older code lacks the guards above). Needs the workbook shared view-only with the portal's compute account; until then the read answers 404 and nothing is written. Insert-only, max 100 per pass. | `off` / `dryrun` (CMD) |
+| **Robot: a hidden screen is a failure (R-REL-01)** | `samyak_release_full_coverage_robot.js` `nav()` / `runJob` | the ✅ Verify panel (v12.1.76) hides `#smyk700AppleOsStage` | `nav()` closes the panel the way a real menu click does. A screen whose stage is hidden behind another panel fails the run. | — |
+
+GAS `@352` frozen; the digital fee receipt pause is untouched.

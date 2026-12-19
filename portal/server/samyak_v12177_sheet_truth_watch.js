@@ -244,8 +244,18 @@ async function computeSheetMismatchV12177(pool) {
   const q = async (name, sql) => {
     try { return (await pool.query(sql)).rows || []; } catch (e) { errors[name] = cleanStr(e && e.message).slice(0, 160); return []; }
   };
+  // v12.1.79: entries the Sheet presence check found ON the Sheet (row number never recorded) no longer count as missing.
+  let formsSql = FORMS_SQL_V12177; let hisabSql = HISAB_SQL_V12177; let presenceV12179 = false;
+  try {
+    const sp = require('./samyak_v12179_sheet_presence');
+    if (sp.modeV12179() === 'on' && await sp.tableExistsV12179(pool)) {
+      presenceV12179 = true;
+      formsSql = withBeforeGroupByV12179(FORMS_SQL_V12177, sp.notFoundOnSheetSqlV12179('s.form_id'));
+      hisabSql = withBeforeGroupByV12179(HISAB_SQL_V12177, sp.notFoundOnSheetSqlV12179(`'LEDGER-' || l.ledger_id`));
+    }
+  } catch (_eSp) { formsSql = FORMS_SQL_V12177; hisabSql = HISAB_SQL_V12177; presenceV12179 = false; }
   const [forms, c2ho, hisab, stuckFlo, stuckV800] = await Promise.all([
-    q('forms', FORMS_SQL_V12177), q('cashToHoExp', C2HO_EXP_SQL_V12177), q('hisab', HISAB_SQL_V12177),
+    q('forms', formsSql), q('cashToHoExp', C2HO_EXP_SQL_V12177), q('hisab', hisabSql),
     q('stuckFinancialOutbox', STUCK_FLO_SQL_V12177), q('stuckSheetsOutbox', STUCK_V800_SQL_V12177)
   ]);
   const sheetRows = forms.map((r) => ({ day: r.day, type: classifyFormTypeV12177(r.form_type, r.id_prefix), n: r.n, rs: r.rs }))
@@ -254,7 +264,12 @@ async function computeSheetMismatchV12177(pool) {
   const stuckRows = stuckFlo.map((r) => ({ day: r.day, type: classifyOutboxKindV12177(r.entry_kind), n: r.n, rs: r.rs }))
     .concat(stuckV800.map((r) => ({ day: r.day, type: classifyFormTypeV12177(r.form_type, r.id_prefix), n: r.n, rs: r.rs })));
   const s = summarizeMismatchV12177({ sheetRows, hisabRows, stuckRows });
-  return Object.assign({ ok: Object.keys(errors).length === 0, version: VER_V12177_STW, readOnly: true, windowDays: 30, graceHours: 2, computedAt: new Date().toISOString(), ms: Date.now() - started, errors }, s);
+  return Object.assign({ ok: Object.keys(errors).length === 0, version: VER_V12177_STW, readOnly: true, windowDays: 30, graceHours: 2, sheetPresenceV12179: presenceV12179, computedAt: new Date().toISOString(), ms: Date.now() - started, errors }, s);
+}
+/** v12.1.79: put an extra WHERE condition just before the query's final GROUP BY. */
+function withBeforeGroupByV12179(sql, cond) {
+  const i = sql.lastIndexOf('GROUP BY');
+  return i < 0 ? sql + cond : sql.slice(0, i) + cond.trim() + '\n   ' + sql.slice(i);
 }
 
 /** Plain-text alert (counts and ₹ per type; no names, phones or e-mails). */
@@ -377,6 +392,7 @@ function startSheetTruthWatchV12177(deps = {}) {
 
 module.exports = {
   VER_V12177_STW,
+  withBeforeGroupByV12179,
   ERROR_LOG_EVERY_MS_V12177,
   MISMATCH_TYPES_V12177,
   INBOUND_V12177,

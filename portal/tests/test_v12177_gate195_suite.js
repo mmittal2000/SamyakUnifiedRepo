@@ -504,7 +504,8 @@ function check(name, cond, detail) {
     return { rows: [] }; } };
   const mr = await TW.computeSheetMismatchV12177(mPool);
   check('K4 the check is 5 SELECTs (no writes); a missing table is reported, the rest still counted; 30-day window, 2-h grace in every query',
-    mq.length === 5 && mr.readOnly && mr.errors.hisab && mr.ok === false && mr.totals.sheetMissingCount === 3 && mr.totals.sheetMissingRs === 39483 && mr.totals.stuckCount === 3 && mr.totals.stuckRs === 44483 &&
+    // v12.1.79: one extra read-only SELECT (does samyak_sheet_presence_v12179 exist?) is allowed; the mismatch check itself is still 5 SELECTs.
+    mq.filter((q) => !/to_regclass\('public\.samyak_sheet_presence_v12179'\)/.test(q)).length === 5 && mq.length <= 6 && mr.readOnly && mr.errors.hisab && mr.ok === false && mr.totals.sheetMissingCount === 3 && mr.totals.sheetMissingRs === 39483 && mr.totals.stuckCount === 3 && mr.totals.stuckRs === 44483 &&
     mr.byType.due.sheetMissingCount === 1 && mr.byType['cash-to-HO'].stuckCount === 2 &&
     [TW.FORMS_SQL_V12177, TW.C2HO_EXP_SQL_V12177, TW.STUCK_FLO_SQL_V12177, TW.STUCK_V800_SQL_V12177].every((q) => /INTERVAL '30 days'/.test(q) && /INTERVAL '2 hours'/.test(q)) && /INTERVAL '2 hours'/.test(TW.HISAB_SQL_V12177), JSON.stringify(mr.totals));
   const flags = new Set(); const mails = [];
