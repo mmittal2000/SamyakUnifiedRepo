@@ -1587,10 +1587,20 @@ function otherCityNamedV12178(text, aliasCity) {
   return '';
 }
 function sameAreaInCityV12178(activeList, al, city) {
-  return (activeList || []).find((b) => {
+  const fromList = (activeList || []).find((b) => {
     const pts = String(b).split(/\s+-\s+/);
     return pts.length >= 3 && pts[1].trim().toLowerCase() === city && al.rx.test(pts.slice(2).join(' - '));
   }) || '';
+  if (fromList) return fromList;
+  // The voice seed list is older than the Branch Master (Ajmer – Vaishali Nagar is ACTIVE there) — ask the master for the
+  // same area in the named city (CMD 19-Dec-2026 09:11 IST: "Jaipur vaishali nagar unless its ajmer mentioned").
+  try {
+    const id = require('./samyak_v12178_branch_identity');
+    const area = String(al.branch || '').split(/\s+-\s+/).slice(2).join(' - ');
+    const hit = id.centreByCityAreaV12178(city, area);
+    const c = hit ? id.centreOfV12178(hit) : null;
+    return c && c.status === 'ACTIVE' ? hit : '';
+  } catch (_e) { return ''; }
 }
 
 function resolveActiveBranchFromConversationV750({ branchHint = '', city = '', state = '', utterance = '', history = [] } = {}) {
@@ -1643,7 +1653,7 @@ function resolveActiveBranchFromConversationV750({ branchHint = '', city = '', s
     }
     for (const al of PAN_INDIA_BILINGUAL_ALIASES_V750) {
       if (al.rx.test(hintRaw)) {
-        const otherCity = al.exactArea ? otherCityNamedV12178(hintRaw, al.city) : '';
+        const otherCity = al.exactArea ? otherCityNamedV12178(`${hintRaw} ${city || ''} ${convoText}`, al.city) : '';
         if (otherCity) {
           const there = sameAreaInCityV12178(activeList, al, otherCity);
           if (there) return { branchCanon: there, matchedCity: otherCity, cityBranches: cachedActiveBranchesByCityV750[otherCity] || [there], needsAreaDisambiguation: false, closedOrUnservedCityRedirect: false };

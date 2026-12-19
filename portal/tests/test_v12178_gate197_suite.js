@@ -201,7 +201,11 @@ const DCM = 'RJ - Jaipur - DCM Ajmer RD';
   console.log('K. Voice AI');
   const voice = require(path.join(SERVER, 'voice_ai_engine_v510.js'));
   const vb = (u) => voice.resolveActiveBranchFromConversationV750({ utterance: u }).branchCanon;
-  check('K1 "Vaishali Nagar, Ajmer" is never routed to Jaipur Vaishali Nagar', vb('mujhe vaishali nagar ajmer me course chahiye') !== JP && vb('वैशाली नगर अजमेर') !== JP);
+  check('K1 "Vaishali Nagar, Ajmer" → Ajmer – Vaishali Nagar (CMD 19-Dec 09:11: Jaipur unless Ajmer is mentioned), also when Ajmer is only in the lead city / history',
+    vb('mujhe vaishali nagar ajmer me course chahiye') === AJ && vb('वैशाली नगर अजमेर') === AJ &&
+    voice.resolveActiveBranchFromConversationV750({ branchHint: 'Vaishali Nagar', city: 'Ajmer' }).branchCanon === AJ &&
+    voice.resolveActiveBranchFromConversationV750({ branchHint: 'Vaishali Nagar', history: [{ text: 'main ajmer se hoon' }] }).branchCanon === AJ &&
+    voice.resolveActiveBranchFromConversationV750({ branchHint: 'Vaishali Nagar' }).branchCanon === JP);
   check('K2 Jaipur unchanged: "vaishali nagar" / "vaishali nagar jaipur" / "ajmer road vaishali" → Jaipur; "DCM Ajmer road" → Jaipur DCM', vb('vaishali nagar') === JP && vb('vaishali nagar jaipur') === JP && vb('ajmer road vaishali') === JP && vb('DCM ajmer road wala center') === DCM);
   check('K3 Jaipur sister-branch cluster is not used for Ajmer – Vaishali Nagar', voice.getNearbySisterBranchesV750(AJ).join() === AJ && voice.getNearbySisterBranchesV750(JP).includes('RJ - Jaipur - Sirsi Road'));
 
@@ -209,8 +213,16 @@ const DCM = 'RJ - Jaipur - DCM Ajmer RD';
   const lo = require(path.join(SERVER, 'leados_meritto_v530.js'));
   const rl = (h) => lo.routeLeadBranchV530({ branchHint: h });
   check('L1 exact identity: Ajmer name / code → Ajmer; VAISHALI → Jaipur; Jaipur full name → Jaipur', rl(AJ) === AJ && rl('RJ_AJMER_VAISHALI_NAGAR') === AJ && rl('VAISHALI') === JP && rl(JP) === JP);
-  check('L2 area-only / city-only / unknown → Corporate Office (never the first "containing" centre)', ['Vaishali Nagar', 'Ajmer', 'nowhere', ''].every((h) => /Corporate Office/.test(rl(h))));
-  check('L3 Meritto list filters branch_canon by exact keys (no LIKE %x%)', !/LOWER\(branch_canon\) LIKE/.test(read(path.join(SERVER, 'leados_meritto_v530.js'))));
+  const rlc = (h, c) => lo.routeLeadBranchV530({ branchHint: h, cityOrPin: c });
+  check('L2 "Vaishali" / "Vaishali Nagar" alone → Jaipur Vaishali Nagar (CMD 19-Dec 09:11)', rl('Vaishali Nagar') === JP && rl('Vaishali') === JP && rl('vaishali nagar') === JP && rlc('Vaishali Nagar', 'ajmer road') === JP);
+  check('L3 Ajmer mentioned → Ajmer: "Vaishali Nagar Ajmer"; lead city Ajmer + area Vaishali Nagar; VAISHALI + lead city Ajmer',
+    rl('Vaishali Nagar Ajmer') === AJ && rlc('Vaishali Nagar', 'Ajmer') === AJ && rlc('VAISHALI', 'Ajmer') === AJ && rl('वैशाली नगर अजमेर') === AJ);
+  check('L4 an area only one centre has → that centre ("Gopalpura" → Jaipur Gopalpura, "Manu Marg" → Alwar)', id.canonicalOfUniqueAreaV12178('Gopalpura') === 'RJ - Jaipur - Gopalpura' && rl('Gopalpura') === 'RJ - Jaipur - Gopalpura' && rl('Manu Marg') === 'RJ - Alwar - Manu Marg');
+  check('L5 an area several cities share with no city → Corporate Office ("Krishna Nagar": Bharatpur + Lucknow); bare city / unknown / empty → Corporate Office',
+    id.isAmbiguousLabelV12178('Krishna Nagar') && /Corporate Office/.test(rl('Krishna Nagar')) && ['Ajmer', 'nowhere', ''].every((h) => /Corporate Office/.test(rl(h))));
+  check('L6 city + area → exact centre ("Krishna Nagar" + lead city Bharatpur; "Gopalpura" + Jaipur; "Jaipur - DCM Ajmer RD")',
+    rlc('Krishna Nagar', 'Bharatpur') === 'RJ - Bharatpur - Krishna Nagar' && rlc('Krishna Nagar', 'Lucknow') === 'UP - Lucknow - Krishna Nagar' && rlc('Gopalpura', 'Jaipur') === 'RJ - Jaipur - Gopalpura' && rl('Jaipur - DCM Ajmer RD') === DCM);
+  check('L7 Meritto list filters branch_canon by exact keys (no LIKE %x%)', !/LOWER\(branch_canon\) LIKE/.test(read(path.join(SERVER, 'leados_meritto_v530.js'))));
 
   console.log('M. branchMatchesAllowedV733');
   const m733 = v700.branchMatchesAllowedV733;

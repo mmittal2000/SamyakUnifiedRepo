@@ -173,11 +173,15 @@ function routeLeadBranchV530({ branchHint = '', cityOrPin = '', course = '', dep
   if (q) {
     const exact = cachedBranchesV530.find(b => b.toLowerCase() === q);
     if (exact) return exact;
-    // v12.1.78 (area + city): exact Branch Master identity only (code / canonical / alias, or "City - Area"). The old
+    // v12.1.78 (area + city; CMD 19-Dec-2026 09:11 IST "Jaipur vaishali nagar unless its ajmer mentioned"): the old
     // "first name containing the hint / any 3+ letter token" rule sent "Vaishali Nagar" (Ajmer) leads to whichever
-    // Vaishali Nagar came first, and "Ajmer" to "RJ - Jaipur - DCM Ajmer RD".
+    // Vaishali Nagar came first, and "Ajmer" to "RJ - Jaipur - DCM Ajmer RD". Now (routeAreaHintV12178):
+    // exact with city → city + area (hint or lead city) → Vaishali (Jaipur unless Ajmer mentioned) → exact alias →
+    // an area only one centre has → else Corporate Office (an area several cities share, a bare city, unknown).
     const idV12178 = require('./samyak_v12178_branch_identity');
-    const canon = idV12178.resolveCanonicalV12178(String(branchHint || cityOrPin || '').trim());
+    const hintV12178 = String(branchHint || cityOrPin || '').trim();
+    const ctxV12178 = branchHint ? String(cityOrPin || '').trim() : '';
+    const canon = idV12178.routeAreaHintV12178(hintV12178, ctxV12178).canonical;
     if (canon) return cachedBranchesV530.find(b => idV12178.sameBranchV12178(b, canon)) || canon;
   }
   // Unmatched → Corporate Office (never the first centre of the seed list, which is a partner centre).

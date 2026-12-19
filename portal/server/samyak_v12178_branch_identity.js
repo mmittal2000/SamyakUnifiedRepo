@@ -185,6 +185,62 @@ function canonicalOfUniqueAreaV12178(label) {
   return hits.size === 1 ? Array.from(hits)[0] : '';
 }
 
+/** The centre in `city` whose area is `area` (both compared alphanumeric-only), or ''. */
+function centreByCityAreaV12178(city, area) {
+  const c = normOf(city); const a = normOf(area);
+  if (!c || !a) return '';
+  const hits = new Set();
+  for (const r of bm.LIVE_V12163.canonicalRows || []) { const ca = cityAreaOfV12178(r.canonical); if (ca.city === c && ca.area === a) hits.add(r.canonical); }
+  return hits.size === 1 ? Array.from(hits)[0] : '';
+}
+
+const AJMER_ROAD_RE_V12178 = /\b(dcm\s+)?ajmer\s*(road|rd)\b|अजमेर\s*रोड/gi;
+/**
+ * Lead / caller hint → centre (CMD 19-Dec-2026 09:11 IST, "Jaipur vaishali nagar unless its ajmer mentioned").
+ * `context` = anything else the lead says about place (lead city, PIN text, conversation).
+ *   1. a hint that names its city and resolves exactly (name / code / "City - Area") → that centre;
+ *   2. a city named in the hint or the context + the area → that exact centre;
+ *   3. "Vaishali" / "Vaishali Nagar" with no city → RJ - Jaipur - Vaishali Nagar, unless "Ajmer" is mentioned anywhere
+ *      (hint or context; "Ajmer Road" / "DCM Ajmer RD" is a Jaipur road and does not count) → RJ - Ajmer - Vaishali Nagar;
+ *   4. an exact Branch Master alias without a city ("Sanganer", "GPL") → that centre;
+ *   5. an area exactly ONE centre has ("Gopalpura") → that centre;
+ *   6. anything else (an area several cities share, a bare city, unknown) → '' (caller: Corporate Office).
+ * Returns { canonical, rule }.
+ */
+function routeAreaHintV12178(hint, context) {
+  const raw = cleanStr(hint);
+  if (!raw) return { canonical: '', rule: 'EMPTY' };
+  const ctx = cleanStr(context);
+  const exact = resolveCanonicalV12178(raw);
+  if (exact) {
+    const ca = cityAreaOfV12178(exact);
+    if (ca.city && normOf(raw).includes(ca.city)) return { canonical: exact, rule: 'EXACT_WITH_CITY' };
+  }
+  const textLow = (raw + ' ' + ctx).replace(AJMER_ROAD_RE_V12178, ' ').toLowerCase().replace(/[^a-z0-9\u0900-\u097f]+/g, ' ').trim();
+  const words = ' ' + textLow + ' ';
+  const rawWords = ' ' + raw.toLowerCase().replace(AJMER_ROAD_RE_V12178, ' ').replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+  const cities = new Map();
+  for (const r of bm.LIVE_V12163.canonicalRows || []) {
+    const parts = cleanStr(r.canonical).split(/\s*-\s*/);
+    if (parts.length >= 3 && /^[a-z]{2}$/i.test(parts[0])) { const cw = parts[1].toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); if (cw) cities.set(cw, parts[1]); }
+  }
+  for (const [cw, city] of cities) {
+    if (!words.includes(' ' + cw + ' ')) continue;
+    const area = rawWords.replace(' ' + cw + ' ', ' ').replace(/\b(rj|dl|hr|up|mp|gj|mh)\b/g, ' ').trim();
+    const hit = centreByCityAreaV12178(city, area);
+    if (hit) return { canonical: hit, rule: 'CITY_AND_AREA' };
+  }
+  if (/\bvaishali\b|वैशाली/i.test(raw) && !/jaipur|ajmer/i.test(normOf(raw).replace(/^vaishali(nagar)?$/, ''))) {
+    const ajmer = /\bajmer\b|अजमेर/i.test((raw + ' ' + ctx).replace(AJMER_ROAD_RE_V12178, ' '));
+    const canon = resolveCanonicalV12178(ajmer ? 'RJ_AJMER_VAISHALI_NAGAR' : 'RJ_JAIPUR_VAISHALI_NAGAR') || (ajmer ? 'RJ - Ajmer - Vaishali Nagar' : 'RJ - Jaipur - Vaishali Nagar');
+    return { canonical: canon, rule: ajmer ? 'VAISHALI_AJMER_MENTIONED' : 'VAISHALI_DEFAULT_JAIPUR' };
+  }
+  if (exact) return { canonical: exact, rule: 'EXACT_ALIAS' };
+  const unique = canonicalOfUniqueAreaV12178(raw);
+  if (unique) return { canonical: unique, rule: 'UNIQUE_AREA' };
+  return { canonical: '', rule: isAmbiguousLabelV12178(raw) ? 'AMBIGUOUS' : 'UNKNOWN' };
+}
+
 /** City key of the centre ('' when unresolved or no city in its canonical name). */
 function cityOfV12178(nameOrCode) {
   const canon = resolveCanonicalV12178(nameOrCode);
@@ -202,6 +258,8 @@ module.exports = {
   cityOfV12178,
   centreOfV12178,
   canonicalOfUniqueAreaV12178,
+  centreByCityAreaV12178,
+  routeAreaHintV12178,
   isAmbiguousLabelV12178,
   scopeMatchV12178,
   cityAreaOfV12178

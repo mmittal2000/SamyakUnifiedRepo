@@ -761,10 +761,20 @@ function check(name, cond, detail) {
     const base168x = stripMR(base168.includes(oldSql) ? base168.replace(oldSql, newSql) : base168);
     let routeDiff = 'x';
     try { routeDiff = execFileSync('git', ['diff', 'origin/main', '--', 'portal/server/samyak_v12130_partner360_meetings_royalty_engine.js', 'portal/server/samyak_v12131_hotfix_rollup_kuchaman_targets_engine.js', 'portal/server/samyak_v12164_royalty_engine.js'], { cwd: REPO, encoding: 'utf8' }); } catch (_e) { routeDiff = 'x'; }
-    check('O10 money-path scope: billing engine changed only inside v12177-MR regions (+ the JV-rule / center_type lines); v12130 / v12131 routes untouched; v12164 only the earlier JV-rule change',
+    // v12.1.78 (Gate 197) — CMD approval recorded for exactly one v12130 change: "CMD 19-Dec-2026 09:11 IST: 1. Yes
+    // (royalty totals: exact branch keys)". The v12.1.78 branch-identity change to
+    // samyak_v12130_partner360_meetings_royalty_engine.js (Partner 360 / royalty gross read by exact branch keys instead of
+    // LIKE '%<city>%'; unknown key → 404) is pinned by the SHA-256 of its changed lines against origin/main. Any other change
+    // to that file — or any change to v12131 — still fails O10.
+    const APPROVED_V12130_DIFF_SHA256_V12178 = '357a884bdf965d85b151a19e7e38787c6ef9ffb761d87b812caaa48d768a0a8d';
+    const changedLinesO10 = (h) => h.split('\n').filter((l) => /^[+-]/.test(l) && !/^(\+\+\+|---)/.test(l));
+    const approvedV12130O10 = (h) => /samyak_v12130_partner360_meetings_royalty_engine\.js/.test(h.split('\n')[0]) &&
+      require('crypto').createHash('sha256').update(changedLinesO10(h).join('\n') + '\n').digest('hex') === APPROVED_V12130_DIFF_SHA256_V12178;
+    const routeHunksO10 = routeDiff.split(/^diff --git/m).slice(1).filter((h) => !approvedV12130O10(h));
+    check('O10 money-path scope: billing engine changed only inside v12177-MR regions (+ the JV-rule / center_type lines); v12130 / v12131 routes untouched (except the CMD-approved v12.1.78 exact-branch-key change, pinned by hash); v12164 only the earlier JV-rule change',
       base168.length > 0 && stripMR(read(path.join(SERVER, 'samyak_v12168_release_engine.js'))) === base168x &&
-      routeDiff.split('\n').filter((l) => /^diff --git/.test(l)).every((l) => /samyak_v12164_royalty_engine\.js/.test(l)) &&
-      !/^[+-](?![+-])/m.test(routeDiff.split(/^diff --git/m).filter((h) => /v12130|v12131/.test(h)).join('')));
+      routeDiff !== 'x' && routeHunksO10.every((h) => /samyak_v12164_royalty_engine\.js/.test(h.split('\n')[0])) &&
+      !routeHunksO10.filter((h) => /v12130|v12131/.test(h.split('\n')[0])).some((h) => changedLinesO10(h).length > 0));
     const idxO = read(path.join(SERVER, 'index.js'));
     check('O11 guard + preview mounted before the v12130 / v12131 royalty routes',
       idxO.indexOf('mountMamtaRoyaltyRoutesV12177') > 0 && idxO.indexOf('mountMamtaRoyaltyRoutesV12177') < idxO.indexOf('samyakV12131Hotfix.mountSamyakV12131HotfixRoutes') &&
