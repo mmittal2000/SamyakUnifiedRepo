@@ -139,9 +139,13 @@ async function waitStage(page, maxMs) {
 async function nav(page, tab) {
   // v12.1.78: a real menu click closes the ✅ Verify panel (samyak-v12176-verify.js); navV700() alone does not, so do the same here.
   await page.evaluate(() => { if (document.getElementById('s176Tab') && window.SamyakV12176) window.SamyakV12176.closeTab(); }).catch(() => {});
+  // v12.1.80: the 📚 Batch Management sheet never opens by itself; if a button opened it, a menu tap closes it — same here.
+  await page.evaluate(() => { if (document.getElementById('s180Sheet') && window.SamyakV12180) window.SamyakV12180.closeTab(); }).catch(() => {});
   await page.evaluate((t) => window.navV700(t), tab).catch(() => {});
   await page.waitForFunction((t) => window.STATE && String(window.STATE.activeTab).toUpperCase() === t, tab, { timeout: 12000 }).catch(() => {});
   await waitStage(page, 8000);
+  // v12.1.78: the Verify panel auto-opens once per session when its count arrives, which can be after the first screen; close it again as a user's next menu tap would.
+  if (await page.evaluate(() => { if (document.getElementById('s176Tab') && window.SamyakV12176) { window.SamyakV12176.closeTab(); return true; } return false; }).catch(() => false)) await waitStage(page, 8000);
 }
 async function overlayInfo(page) {
   return page.evaluate(() => {

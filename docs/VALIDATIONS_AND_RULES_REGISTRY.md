@@ -1464,3 +1464,41 @@ CMD, 19-Dec-2026: "Fix the Sheets" → "Yes, read and list" → "Yes, do 79". Mo
 | **Robot: a hidden screen is a failure (R-REL-01)** | `samyak_release_full_coverage_robot.js` `nav()` / `runJob` | the ✅ Verify panel (v12.1.76) hides `#smyk700AppleOsStage` | `nav()` closes the panel the way a real menu click does. A screen whose stage is hidden behind another panel fails the run. | — |
 
 GAS `@352` frozen; the digital fee receipt pause is untouched.
+
+## 59. v12.1.80 Batch Management (Gate 199) — **IN BUILD** (branch `feat/v12.1.80-batch-management` off `6f51f2b`; NOT DEPLOYED)
+
+CMD, 19-Dec-2026 11:34–11:51 IST: a separate, fully working Batch Management tab; "1. Anyone to start with and later only branch counselor! Timing can be flexible and overlapping batches are ok / 2. Both to start with / 3. Yes"; "Yes, all 5". Module `portal/server/samyak_v12180_batch_management.js`. Bible §2.54.
+
+| Rule | Where | Trigger | Outcome | Override |
+|---|---|---|---|---|
+| **One batch store** | `student_batches_v12163` (+ ADD COLUMN IF NOT EXISTS) | every batch read / write | No second batch table; the v12.1.63 list keeps working on the same rows | — |
+| Own tables only | `samyak_batch_attendance_v12180` · `samyak_batch_diary_v12180` · `samyak_batch_audit_v12180` | first use | Created IF NOT EXISTS; no DDL when present; DDL refused → `409 BATCHES_NOT_READY_V12180` | Migration `portal/migrations/v12180/001_batch_management.sql` |
+| Sign-in | `resolveViewerV12144` | no verified cookie | `401 AUTH_REQUIRED_V12180`; View-As judged as the viewed person | — |
+| **Partners / JV / Mamta franchise** | `batchRoleV12180` · `capsV12180` | `isPartner` / `isArpita` / `isMamta` | `403 BATCHES_FORBIDDEN_V12180` | `PARTNERS_ALLOWED_V12180` (code constant, CMD) |
+| Franchise sales / support team | `batchRoleV12180` | `isFranchiseTeam`, not branch staff | `403 BATCHES_FORBIDDEN_V12180` (no leakage into Franchise BDM / Hiring) | — |
+| **Branch scope = area + city** | `batchScopeV12163` / `canManageBranchV12163` (Branch Master key) | any batch, branch or student outside scope | `403 BATCH_SCOPE_FORBIDDEN_V12180` / `BATCH_BRANCH_FORBIDDEN_V12180`; a student enrolled at another branch → `400`. Never matched by area alone. | CMD / sub-admin: all; Rakesh: Brand-Owned + HO |
+| **Faculty: own batches only** | `isAssignedFacultyV12180` | faculty opens a batch not assigned to them (by staff e-mail; older batches by name) and not created by them | `403 BATCH_SCOPE_FORBIDDEN_V12180`; list shows only theirs; no fee figures | — |
+| **Who creates** | `SAMYAK_BATCH_CREATE_V12180` | `POST /api/v12180/batches` | `all` (default): admin, Rakesh, managers, counselors, faculty, staff. `counselor`: only branch counselors + CMD / sub-admins; others `403 BATCH_CREATE_FORBIDDEN_V12180` | env switch (CMD) |
+| Audit / Accounts | `capsV12180('readonly')` | any write | `403` (view only) | — |
+| Overlapping timings | `facultyClashesV12180` | same faculty, shared weekday, overlapping time | Saved; warning only | — |
+| Batch code | `suggestCodeV12180` + unique index `student_batches_v12163_code_active` | create | `BAT-<CITY3><AREA3>-<MMMYY>-<NN>`, next free number; a taken code is replaced by the next free one | Editable in the wizard |
+| Validation | `validateBatchV12180` | create / edit | Branch, course, start time, start date required; end ≥ start; Offline / Online / Hybrid; class link `https://`; sessions 1–500; seats 1–200 | — |
+| **Roll-call idempotent** | `PUT /api/v12180/batches/:id/rollcall` | same day saved again | Upsert on (`batch_id`, `enrollment_id`, `att_date`); unchanged marks write no audit row | — |
+| Roll-call content | same | missing topic / bad homework link / future day / student not in batch / mark not P-A-L | `400` | — |
+| Who takes the roll-call | `capsV12180.rollCall` | counselor / audit / staff | `403 BATCH_ROLLCALL_FORBIDDEN_V12180` (assigned faculty, managers, Rakesh, CMD / sub-admins only) | — |
+| **Faculty change today only** | `canChangeMarkV12180`, `FACULTY_EDIT_TODAY_ONLY_V12180 = true` | faculty changes an existing mark of an earlier day | `403 ATT_CORRECTION_NEEDS_MANAGER_V12180` | constant (CMD) |
+| **Manager correction** | `POST /api/v12180/batches/:id/attendance/correct`; roll-call change of an older day | branch manager / Rakesh / CMD / sub-admin | Any day; reason required (`400 ATT_REASON_REQUIRED_V12180`); one audit row each (who, when, old, new, reason, role) | — |
+| Every change audited | `samyak_batch_audit_v12180` (append-only trigger) | create, edit, student actions, same-day mark change, correction, backdated roll-call, close, Main Faculty fill, FLG-FAC close, Irregular task | One row each; UPDATE / DELETE refused by the trigger | — |
+| Backdated roll-call | `BACKDATE_FLAG_DAYS_V12180 = 3` | first roll-call for a day > 3 days back | Allowed; diary `flagged`, `ROLLCALL_BACKDATED` audit row | constant (CMD) |
+| Low attendance | `LOW_ATTENDANCE_PCT_V12180 = 75` | student below 75 % | Warning chip only; never blocks a certificate | constant (CMD) |
+| **Irregular attendance** | `IRREGULAR_ABSENCES_V12180 = 3`, `irregularTasksV12180` | 3+ consecutive absences | Badge; one task `IRR-ATT-<batch>-<id>` for the branch counselor (manager if none), no duplicate; prefilled `wa.me` link for managers / counselors only — never sent by the portal | constant (CMD) |
+| Fee advisory | `feeAdvisoryV12180` (read-only `v_canonical_student_fee_ledger`) | unbatched list / close | Amber when paid ≤ ₹2,500 and < 50 %; "Eligible for Certificate" / "Clear ₹X Due Before Certificate"; never blocks; not shown to faculty | — |
+| Main Faculty fill | `afterAssignV12180` | students assigned to a batch with a faculty | `admissions.faculty_name` set only when blank; open `FLG-FAC-<id>` task → `Done`; audited | — |
+| Students lifecycle | `POST /api/v12180/batches/:id/students` | ADD / PAUSE / RESUME / COMPLETE / TRANSFER | Transfer only within the same branch, kept as TRANSFERRED; closed batch takes no students; capacity respected | — |
+| Close | `POST /api/v12180/batches/:id/close` | close | COMPLETED (classes held) or CANCELLED (none); never deleted | — |
+| **No money writes** | whole module | — | No fee, receipt, cash, custodian, ledger, Sheet or GAS write; no e-mail; no DELETE route | — |
+| Student-login view | `STUDENT_VIEW_V12180 = false` | — | Not in this release | constant (CMD) |
+| Client tab | `samyak-v12180-batches.js` | `GET /api/v12180/batches-meta` not `ok` | No "📚 Batches" pin (partners never see it); sheet never hides the page; no `window.prompt` | — |
+| Robot (R-REL-01) | `samyak_release_full_coverage_robot.js` `nav()` | Batch sheet open | Closed the way a menu tap closes it | — |
+
+GAS `@352` frozen; the digital fee receipt pause is untouched.

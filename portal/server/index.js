@@ -347,6 +347,9 @@ const samyakV12179SheetPresence = require('./samyak_v12179_sheet_presence'); // 
 samyakV12177CashToHo.mountCashToHoSheetSyncRoutesV12177(app, { getPool: () => pool });
 samyakV12177TruthWatch.mountSheetTruthWatchRoutesV12177(app, { getPool: () => pool });
 samyakV12179SheetPresence.mountSheetPresenceRoutesV12179(app, { getPool: () => pool });
+// v12.1.80: Batch Management tab (CMD 19-Dec-2026) — one batch store (student_batches_v12163), roll-call, diary, audit.
+const samyakV12180Batches = require('./samyak_v12180_batch_management');
+samyakV12180Batches.mountBatchManagementRoutesV12180(app, { getPool: () => pool, samyakV700 });
 // v12.1.77: new custodian ledger rows → the custodian's Hisab Kitab tab (Sheets API v4, claim in the push log, idempotent
 // by id, backlog gated). CMD-only read-only backlog list: GET /api/v12177/hisab-push/backlog.
 const samyakV12177HisabPush = require('./samyak_v12177_hisab_push');

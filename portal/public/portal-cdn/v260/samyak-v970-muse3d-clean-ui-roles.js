@@ -865,6 +865,8 @@
   //     Partner Google Meet, 36-Scenario Master Q&A & FAQ Trainer)
   // ==========================================================================
   window.openV970FeatureModalDrawer = async function (featureKey) {
+    // v12.1.80: "🗓️ Batches" opens the real Batch Management tab (PostgreSQL); the old in-memory list stays only as a fallback.
+    if (featureKey === 'BATCHES' && window.SamyakV12180 && window.SamyakV12180._state && window.SamyakV12180._state.has) { window.SamyakV12180.openTab(); return; }
     const old = document.getElementById('smyk970FeatureDrawer');
     if (old) old.remove();
     document.body.classList.add('smyk970-modal-open');
