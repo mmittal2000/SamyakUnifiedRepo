@@ -128,6 +128,40 @@ function check(name, cond, detail) {
   const IDX = read(path.join(SERVER, 'index.js'));
   check('G6 index.js mounts the route and starts the worker with the active-revision lease', /mountSheetPresenceRoutesV12179\(app/.test(IDX) && /startSheetPresenceWorkerV12179\(\{[\s\S]{0,200}isActiveRevisionWorkerLeaderV12136/.test(IDX));
 
+  console.log('I. Certificate import duplicate guards (v12.1.77 importer, tightened in v12.1.79)');
+  const CI = require(path.join(PORTAL, 'server', 'samyak_v12177_cert_sheet_import.js'));
+  const crow = (eid, ts, course, extra) => { const c = new Array(31).fill(''); c[1] = ts; c[3] = eid; c[4] = course; c[5] = 'Student ' + eid; c[17] = 'RJ - Jaipur - Hathoj'; Object.assign(c, extra || {}); return c; };
+  const d = (s) => CI.parseSheetTimestampMsV12177(s);
+  check('I1 every portal write-through row is skipped (PORTAL_V855 staff form, PORTAL_V1218 sync)',
+    CI.mapSheetRowV12177(crow('2612-50001', '2026-12-16', 'Regular', { 30: 'Submitted (PORTAL_V855)' }), 900).skip === 'PORTAL_WRITE_THROUGH_ROW' &&
+    CI.mapSheetRowV12177(crow('2612-50001', '2026-12-16', 'Regular', { 30: 'Submitted (PORTAL_V1218)' }), 901).skip === 'PORTAL_WRITE_THROUGH_ROW' &&
+    Boolean(CI.mapSheetRowV12177(crow('2612-50001', '16-Dec-2026', 'Regular', { 30: 'Submitted (STUDENT_DIRECT)' }), 902).cert));
+  check('I2 both Sheet date formats read as the same day', d('2026-12-16') === d('16-Dec-2026') && d('2026-12-16') > 0);
+  check('I3 course key ignores case, spaces and punctuation', CI.courseKeyV12179('CAP ( Certified Accounts Professional )') === CI.courseKeyV12179('cap (certified accounts professional)'));
+  const day = (s) => d(s);
+  const certPg = [
+    { cert_uid: 'X1', sheet_key: 'SMYK', row_number: 0, eid: '2612-50010', course: 'basic & adv excel', queue_stage: 'ISSUED', ts: '', submit_ms: day('17-Dec-2026') + 3600000 },
+    { cert_uid: 'X2', sheet_key: 'SMYK', row_number: 0, eid: '2612-50011', course: 'tally prime + gst (tally authorized bengaluru cert)', queue_stage: 'ISSUED', ts: '', submit_ms: day('18-Dec-2026') },
+    { cert_uid: 'X3', sheet_key: 'OLD', row_number: 3204, eid: '2612-50012', course: 'banking', queue_stage: 'ISSUED', ts: '', submit_ms: Date.UTC(2026, 0, 1) },
+    { cert_uid: 'X4', sheet_key: 'OLD', row_number: 77, eid: '2612-50013', course: 'python', queue_stage: 'ISSUED', ts: '', submit_ms: Date.UTC(2025, 5, 1) }
+  ];
+  const cq = [];
+  const cPool = { query: async (text) => { cq.push(String(text)); if (!/^\s*(\/\*[^*]*\*\/\s*)?SELECT/i.test(text)) throw new Error('write attempted'); return { rows: certPg }; } };
+  const cRows = [
+    { rowNumber: 981, cells: crow('2612-50010', '17-Dec-2026', 'Basic & Adv Excel', { 30: 'Submitted (STUDENT_DIRECT)' }) },  // same course issued in the portal the same day → skip
+    { rowNumber: 985, cells: crow('2612-50011', '17-Dec-2026', 'Tally with GST', { 30: 'Submitted (STUDENT_DIRECT)' }) },     // other wording, same student, issued next day → look
+    { rowNumber: 1004, cells: crow('2612-50012', '18-Dec-2026', 'Banking Diploma', { 30: 'Submitted (STUDENT_DIRECT)' }) },   // 'Banking' already issued → look
+    { rowNumber: 1013, cells: crow('2612-50014', '2026-12-18', 'Regular', { 30: 'Submitted (PORTAL_V855)' }) },              // portal's own row → skip
+    { rowNumber: 1018, cells: crow('2612-50013', '18-Dec-2026', 'Advanced Excel', { 30: 'Submitted (STUDENT_DIRECT)' }) },     // old Python cert only → new
+    { rowNumber: 1022, cells: crow('2612-50015', '18-Dec-2026', 'Computer Basics', { 30: 'Submitted (STUDENT_DIRECT)' }) }     // nothing in PG → new
+  ];
+  const cp = await CI.planCertSheetImportV12177(cPool, cRows);
+  check('I4 only genuinely new applications are planned; portal rows / same course skipped; look-alikes listed, never inserted',
+    cp.toInsert.map((c) => c.rowNumber).join(',') === '1018,1022' && cp.skipped.PORTAL_WRITE_THROUGH_ROW === 1 && cp.skipped.SAME_COURSE_RECENT_IN_PG === 1 &&
+    (cp.lookRows || []).join(',') === '985,1004' && cp.skipped.SAME_STUDENT_RECENT_IN_PG === 1 && cp.skipped.SIMILAR_COURSE_ISSUED_IN_PG === 1, JSON.stringify({ i: cp.toInsert.map((c) => c.rowNumber), s: cp.skipped, l: cp.lookRows }));
+  check('I5 the plan is still one read-only SELECT', cq.length === 1 && /FROM mumbai_certificates_v34/.test(cq[0]) && /submit_ms/.test(cq[0]));
+  const cr = await CI.runCertSheetImportV12177(cPool, { sheetRows: cRows, env: { SAMYAK_CERT_SHEET_IMPORT_V12177: 'dryrun' } });
+  check('I6 run summary lists look rows by Sheet row number only (no names / e-mails)', cr.wouldImport === 2 && cr.lookRowNumbers.join(',') === '985,1004' && !/Student 2612|@/.test(JSON.stringify(cr)));
   console.log('H. Invariants + docs');
   let gasDiff = '';
   try { gasDiff = execFileSync('git', ['-C', REPO, 'diff', '--name-only', 'origin/main', '--', 'gas'], { encoding: 'utf8' }).trim(); } catch (e) { gasDiff = 'git-error'; }

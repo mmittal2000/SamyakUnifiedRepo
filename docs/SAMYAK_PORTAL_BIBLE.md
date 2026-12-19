@@ -1553,6 +1553,19 @@ Display-only release from the read-only 12-screen visual audit of v12.1.72 (`~/D
 - **Worker:** runs on the active revision only. First run about 4 min after boot, then every 30 min. Not started when `DISABLE_BG_WORKERS=1` or `NODE_ENV=test`.
 - **Switch:** `SAMYAK_SHEET_PRESENCE_V12179` = `on` (default) | `off`.
 - **Sending the `NOT_FOUND` entries to the Sheets is not part of this release.** It needs the CMD's yes after he has seen the list.
+- **Certificate import: tighter duplicate guards** (`samyak_v12177_cert_sheet_import.js`, the v12.1.77 'Smyk Certificate' → `mumbai_certificates_v34` import; CMD 19-Dec-2026 10:33 IST "Switch certificates on").
+  - Why: a read-only practice run on 19-Dec found that 23 of the 35 rows the v12.1.77 importer would add were certificates the portal itself had issued on the same days. The portal writes its own rows to the Sheet as `Submitted (PORTAL_V855)` and never records the Sheet row number. The importer only skipped `PORTAL_V1218`.
+  - Now skipped:
+    - every row marked `Submitted (PORTAL_V<n>)`;
+    - the same enrolment ID + course (case, spaces and punctuation ignored) already in PG at any stage, within 7 days.
+  - Look-alikes are never inserted. They are counted and listed by Sheet row number (`lookRowNumbers`) for a person to check:
+    - the same student has any PG certificate within 7 days (`SAME_STUDENT_RECENT_IN_PG`);
+    - the same student has an ISSUED certificate whose course contains, or is contained in, this course (`SIMILAR_COURSE_ISSUED_IN_PG`, e.g. 'Banking' and 'Banking Diploma').
+  - Practice run on the 19-Dec Sheet (last 300 rows, read-only):
+    - 12 new (all `Submitted (STUDENT_DIRECT)`, the GAS student self-apply form, which writes only to the Sheet);
+    - 11 to look at;
+    - 90 portal rows, 175 already in PG and 2 same-course rows skipped.
+  - The switch `SAMYAK_CERT_SHEET_IMPORT_V12177` is set to `on` only together with the v12.1.79 deploy, never on older code. The workbook must first be shared view-only with the portal's compute account; until then the read answers 404 and nothing happens.
 - **Robot fix (R-REL-01, `portal/tests/samyak_release_full_coverage_robot.js`):**
   - On desktop, the v12.1.76 ✅ Verify panel opens by itself for CMD, Shankar and sub-admins. It hides the screen stage, and only a real top-menu click closes it.
   - The robot's `nav()` now closes it the same way.
