@@ -1573,7 +1573,7 @@ Display-only release from the read-only 12-screen visual audit of v12.1.72 (`~/D
 - Gate 195 K4 now allows one extra read-only `SELECT` (does `samyak_sheet_presence_v12179` exist?). The mismatch check itself is still 5 `SELECT`s. The Kanha error catalog was rebuilt (`samyak_v12175_error_catalog.json`, 2,251 entries).
 - No change to GAS `@352` or the digital fee receipt pause. No client file changed, so the boot bundle is unchanged.
 
-### 2.53b `v12.1.79b` Staff onboarding reaches HR approval · HR count = rows shown · HR searches work (Gate 201) — **IN BUILD** (branch `fix/v12.1.79b-onboarding` off `6f51f2b` = v12.1.79; quick-fix lane after v12.1.79)
+### 2.53b `v12.1.79b` Staff onboarding reaches HR approval · HR count = rows shown · HR searches work (Gate 201) — **LIVE** on `samyak-portal-v3-00900-nat` (tag `v12181`, build `5601ba6`, together with v12.1.81) 100% since 19-Dec-2026 ~17:05 IST; staged 10/50/100, 0 × 5xx; R-REL-01 GREEN 26/26 (CMD + Dev re-run green)
 
 **CMD (19-Dec-2026, P1):** a branch manager hired a counselor for Jagatpura; her onboarding form was filled on 18-Dec but never reached the portal approval list, so she had no access. Tickets TKT-2026-1236 / 1237 ("15 pending but only 4 shown"), TKT-2026-1235 (payroll search does nothing). CMD: find where it is stuck, fix with tests, approve in the normal way — never create a login by hand or skip approval.
 
@@ -1589,7 +1589,7 @@ Display-only release from the read-only 12-screen visual audit of v12.1.72 (`~/D
 - **Tests:** Gate 201 `portal/tests/test_v12179b_gate201_onboarding_bridge_suite.js` 45/45 (G: public route allowlist / rate limits / token / page wiring; pure mapping, bridge on a fake v710 with the one-time guard, catch-up idempotent, v820 queue lists it PENDING_VERIFICATION with the form's branch, Approvals Hub query, v735 wiring, recount, search handlers run in global scope). Gates 155, 173, 192, 194–198 green; 193 only the pre-existing Z10b. Kanha error catalog rebuilt.
 - No change to GAS `@352`, money / fee / receipt / cash tables, or the digital fee receipt pause.
 
-### 2.55 `v12.1.81` Verify cards say what differs + open the entry (Gate 200) — **IN BUILD** (branch `fix/v12.1.81-verify-cards` off `6f51f2b` = v12.1.79; NOT DEPLOYED; goes live after v12.1.79)
+### 2.55 `v12.1.81` Verify cards say what differs + open the entry (Gate 200) — **LIVE** on `samyak-portal-v3-00900-nat` (tag `v12181`, build `5601ba6`, together with v12.1.79b) 100% since 19-Dec-2026 ~17:05 IST; staged 10/50/100, 0 × 5xx; R-REL-01 GREEN 26/26
 
 **Staff, forwarded by the CMD (19-Dec-2026):** "in the Verify tab, it is not clearly mentioned what the actual discrepancy is. Additionally, when clicking on a displayed discrepancy, the corresponding entry should open directly so that it can be reviewed and corrected. However, this option is currently not available."
 

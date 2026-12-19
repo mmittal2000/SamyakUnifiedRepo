@@ -1465,7 +1465,7 @@ CMD, 19-Dec-2026: "Fix the Sheets" → "Yes, read and list" → "Yes, do 79". Mo
 
 GAS `@352` frozen; the digital fee receipt pause is untouched.
 
-## 58b. v12.1.79b Staff onboarding reaches HR approval (Gate 201) — **IN BUILD** (branch `fix/v12.1.79b-onboarding`; quick-fix lane after v12.1.79)
+## 58b. v12.1.79b Staff onboarding reaches HR approval (Gate 201) — **LIVE** (`00900-nat`, tag `v12181`, build `5601ba6`, 19-Dec-2026 ~17:05 IST)
 
 | Rule | Where | Trigger | Behaviour | Owner |
 |---|---|---|---|---|
@@ -1487,7 +1487,7 @@ GAS `@352` frozen; no money table touched; the digital fee receipt pause is unto
 | R-79B-PUB-04 | Public submit needs a real signed `ONB710.*` email token (test token refused); lands `PENDING_HR_APPROVAL`; duplicate check `checkStaffOnboardingAlreadySubmittedV998` unchanged; route never sets a sign-in cookie | `publicSubmitHasRealTokenV12179B`, `submitPublicPortalOnboardingV84` |
 | R-79B-PUB-05 | `ONB710` token HMAC key = `PORTAL_JWT_SECRET` → `JWT_SECRET` → fixed fallback | `mumbai_v34_hybrid_engine.js` |
 
-## 60. v12.1.81 Verify cards say what differs + open the entry (Gate 200) — **IN BUILD** (branch `fix/v12.1.81-verify-cards` off `6f51f2b`; NOT DEPLOYED)
+## 60. v12.1.81 Verify cards say what differs + open the entry (Gate 200) — **LIVE** (`00900-nat`, tag `v12181`, build `5601ba6`, 19-Dec-2026 ~17:05 IST)
 
 Staff via the CMD, 19-Dec-2026: "it is not clearly mentioned what the actual discrepancy is … the corresponding entry should open directly". Module `portal/server/samyak_v12181_verify_cards.js` (pure). Bible §2.55.
 
