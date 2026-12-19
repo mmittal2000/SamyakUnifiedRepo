@@ -1376,7 +1376,7 @@ Tests: Gate 195 W1–W19 (fake pools; no live writes).
 
 19-Dec, after v12.1.74j (`590f1e8`) via v12.1.75 `98a63da`: Gate 193 110 / 112 (Z10 + Z11 only), other gates unchanged. Tests on the merge: Gate 195 156 / 156 · Gate 194 81 / 81 · Gate 193 109 / 111 (Z10 + Z11: the known v12.1.77 pair — v800 / v12163 / v12164 / v1218 engines changed, and v12.1.77's own added writes) · Gate 192 100 / 100 + data-trust 60 / 60 · Gate 177 50 / 50 · Gate 173 158 / 158 · bundles `--check` OK · error catalog `--check` OK (2,229 entries).
 
-## 56. v12.1.76 "✅ Verify" — Evidence Closes Most Items, Shankar Answers the Rest, Partner / JV Off HO Queues (Gate 196) — **IN BUILD (branch `feat/v12.1.76-verify`; merged with v12.1.74 `c43c109`; goes live after v12.1.74, v12.1.75 and v12.1.77). Money changes switched OFF.**
+## 56. v12.1.76 "✅ Verify" — Evidence Closes Most Items, Shankar Answers the Rest, Partner / JV Off HO Queues (Gate 196) — **LIVE 100 % since 19-Dec-2026 09:30 IST** on `samyak-portal-v3-00882-det` (tag `v12176b`, build `1fedc04` = v12.1.76 merged with v12.1.77 `ec0e67d` incl. v12.1.75 + v12.1.74j; staged 10 % 09:19 → 50 % 09:24 → 100 % 09:30, 0 × 5xx on this revision; 2 page loads at 50 % got a 404 for the versioned boot script from the old revision — pre-fetch the `?v=` URL next time; R-REL-01 GREEN 26/26; CMD MacBook sanity 12/12; rollback `v12177` = `00875-peq`). Verify clean-up applied 19-Dec ~09:40 IST (CMD "Yes, only those"): G1 107 forms / ₹5,65,704 settled + G3 DUE-10744 ₹2,500; ledger paid / receipts / cash / custodian / Hisab unchanged; undo `undo76b.sql` tested on the day (start = after-undo)
 
 Rebuilt to the CMD rules of 18-Dec-2026 (the first build's per-person lists, turn order and Arpita / counselor stages are gone). Bible §2.51.
 
