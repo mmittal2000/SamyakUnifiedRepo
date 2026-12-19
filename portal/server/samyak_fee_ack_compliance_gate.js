@@ -6,7 +6,7 @@
  * 1. STRICT BRAND-OWNED ENTITY GATE (FAIL-CLOSED):
  *    - Hard-blocks 100% of outbound fee acknowledgements / receipts (Email,
  *      SMS, WhatsApp, PDF/HTML links) for ALL Franchise, Partner, and JV
- *      branches (including 4 Arpita NCR JV & 5 Mamta JV centers).
+ *      branches (including 4 Arpita NCR JV & Mamta's 5 franchise centres).
  *    - Allows ONLY verified Brand-Owned branches.
  *    - Never issues Pvt Ltd / Brand-Owned receipts for non-Brand-Owned centers.
  * 2. PAUSE UNAPPROVED TEMPLATES & RECEIPT PDFs:
@@ -29,9 +29,10 @@ function todayIstYmd() {
 // v12.1.63 (Gate 182, Law 1): Brand-Owned / JV membership comes from PostgreSQL `branches` (ownership_type + status)
 // through the live views of samyak_v12163_branch_master.js — no hand-typed centre lists.
 const branchMasterV12163 = require('./samyak_v12163_branch_master');
-// Arpita's 4 JV + Mamta's JV centres (canonical names) — ALWAYS BLOCKED.
-const NON_BRAND_OWNED_JV_BRANCHES = branchMasterV12163.LIVE_V12163.jvNames;
-const NON_BRAND_OWNED_JV_SET = branchMasterV12163.LIVE_V12163.jvSetLow;
+// Arpita's 4 JV + Mamta's franchise centres (canonical names) — ALWAYS BLOCKED (v12.1.77: Mamta = franchise, not JV;
+// her group keeps its own wall, so this set holds exactly the same centres as before).
+const NON_BRAND_OWNED_JV_BRANCHES = branchMasterV12163.LIVE_V12163.partnerGroupWallNames;
+const NON_BRAND_OWNED_JV_SET = branchMasterV12163.LIVE_V12163.partnerGroupWallSetLow;
 // Brand-Owned + FOCO (Active) + Head Office, plus Brand-Owned centres on Hold / Closed (historic fee records).
 const BRAND_OWNED_XFER_BRANCHES = branchMasterV12163.LIVE_V12163.boPlusHoNames;
 const VERIFIED_BRAND_OWNED_BRANCHES_SET = {
@@ -43,7 +44,7 @@ const VERIFIED_BRAND_OWNED_BRANCHES_SET = {
 /**
  * Fail-closed strict Brand-Owned Entity Gate.
  * Returns true ONLY for verified Brand-Owned branches.
- * Returns false for ALL Franchise, Partner, JV (Arpita NCR JV + Mamta JV), and unknown/blank branches.
+ * Returns false for ALL Franchise (incl. Mamta's), Partner, JV (Arpita NCR JV), and unknown/blank branches.
  */
 function isStrictBrandOwnedFeeEntity(branchName) {
   const raw = cleanStr(branchName);
@@ -161,7 +162,7 @@ const COMPLIANCE_POLICY_META = {
 /**
  * v11.4.0 Fail-Closed Brand-Owned Entity Communications Gate.
  * Hard-blocks ALL outbound student/academic WhatsApp/SMS/Email communications
- * for Partners, Franchisees, Arpita's 4 NCR JV centers, Mamta's 5 JV centers,
+ * for Partners, Franchisees (incl. Mamta's 5 franchise centres), Arpita's 4 NCR JV centers,
  * and unknown/blank branches. Allows ONLY verified Brand-Owned branches.
  */
 function assertBrandOwnedEntityCommsAllowed(opts = {}) {
@@ -181,7 +182,7 @@ function assertBrandOwnedEntityCommsAllowed(opts = {}) {
       code: 'NON_BRAND_OWNED_COMMS_BLOCKED',
       entityGate: 'V1140_BRAND_OWNED_ONLY_FAIL_CLOSED',
       branch,
-      error: `Compliance Lock (v11.4.0): Student/Academic WhatsApp & outbound communications are hard-blocked for Partners, Arpita's 4 JV centers, Mamta's 5 JV centers, and Franchisees (${branch || 'unknown branch'}).`
+      error: `Compliance Lock (v11.4.0): Student/Academic WhatsApp & outbound communications are hard-blocked for Partners, Arpita's 4 JV centers, and Franchisees (incl. Mamta's 5 centres) (${branch || 'unknown branch'}).`
     };
   }
   return {

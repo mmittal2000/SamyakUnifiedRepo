@@ -339,6 +339,20 @@ app.use(samyakV12166.createRoyaltyHoldGuardV12166({ getPool: () => pool, samyakV
 // self-audit + Audit & Release Reports, CMD-only release run. Mounted after identity + custodian RBAC middlewares.
 const samyakV12163 = require('./samyak_v12163_release_engine');
 samyakV12163.mountV12163Routes(app, { getPool: () => pool, samyakV700 });
+// v12.1.77: Cash to HO / Bank Deposit → Exp + custodian Hisab tab (Sheets API v4, idempotent, backlog gated) and the
+// daily read-only portal ↔ Sheet ↔ Hisab mismatch check. CMD-only routes (verified cookie identity).
+const samyakV12177CashToHo = require('./samyak_v12177_cash_to_ho_sheet_sync');
+const samyakV12177TruthWatch = require('./samyak_v12177_sheet_truth_watch');
+samyakV12177CashToHo.mountCashToHoSheetSyncRoutesV12177(app, { getPool: () => pool });
+samyakV12177TruthWatch.mountSheetTruthWatchRoutesV12177(app, { getPool: () => pool });
+// v12.1.77: new custodian ledger rows → the custodian's Hisab Kitab tab (Sheets API v4, claim in the push log, idempotent
+// by id, backlog gated). CMD-only read-only backlog list: GET /api/v12177/hisab-push/backlog.
+const samyakV12177HisabPush = require('./samyak_v12177_hisab_push');
+samyakV12177HisabPush.mountHisabPushRoutesV12177(app, { getPool: () => pool });
+// v12.1.77: royalty on Mamta's franchise centres sits behind SAMYAK_V12177_MAMTA_ROYALTY (off default | preview | on).
+// Guard (before the v12130 / v12131 royalty routes) refuses a manual royalty record for her centres until it is on;
+// GET /api/v12177/mamta-royalty/preview is CMD-only and read-only.
+require('./samyak_v12177_mamta_royalty').mountMamtaRoyaltyRoutesV12177(app, { getPool: () => pool });
 // v12.1.64 (Gate 183): same-instant cross-screen check, custodian cutover status + Sheet push, royalty engine, masters
 // review, flags, Student Pulse, lead follow-up preview. Every /api/v12164/* route is 401 signed out; release run is CMD only.
 const samyakV12164 = require('./samyak_v12164_release_engine');
@@ -1247,6 +1261,25 @@ const HOST = '0.0.0.0';
 samyakV12163.startV12163BootJobs({
   getPool: () => pool,
   samyakV700,
+  isLeader: async () => {
+    try { return await require('./samyak_v12136_global_truth_lock_engine').isActiveRevisionWorkerLeaderV12136(pool); } catch (_e) { return false; }
+  }
+});
+// v12.1.77: both workers run on the active revision only (ACTIVE_REVISION_SEQ lease); the Sheet writer also takes a PG advisory lock.
+samyakV12177CashToHo.startCashToHoSheetSyncV12177({
+  getPool: () => pool,
+  isLeader: async () => {
+    try { return await require('./samyak_v12136_global_truth_lock_engine').isActiveRevisionWorkerLeaderV12136(pool); } catch (_e) { return false; }
+  }
+});
+samyakV12177HisabPush.startHisabPushV12177({
+  getPool: () => pool,
+  isLeader: async () => {
+    try { return await require('./samyak_v12136_global_truth_lock_engine').isActiveRevisionWorkerLeaderV12136(pool); } catch (_e) { return false; }
+  }
+});
+samyakV12177TruthWatch.startSheetTruthWatchV12177({
+  getPool: () => pool,
   isLeader: async () => {
     try { return await require('./samyak_v12136_global_truth_lock_engine').isActiveRevisionWorkerLeaderV12136(pool); } catch (_e) { return false; }
   }

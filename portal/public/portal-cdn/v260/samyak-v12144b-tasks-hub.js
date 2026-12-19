@@ -364,7 +364,11 @@
     el.innerHTML = '<div class="card700" style="padding:14px;color:#64748b;">Loading corrections…</div>';
     const r = await api('GET', `/api/v76/corrections?status=${scope === 'I' ? 'PENDING' : 'ALL'}`);
     if (!r.ok) { el.innerHTML = `<div class="card700" style="padding:14px;color:#b91c1c;">${esc(r.error || 'Could not load corrections.')}</div>`; return; }
-    const items = (r.items || []).filter((c) => scope === 'WE' || c.canApproveDataNow || c.canApproveCmdMoneyNow || c.canVerifyAccountsMoney);
+    // v12.1.77 (TKT-2026-1115/1116): decided corrections stay visible (status shows APPROVED / REJECTED) but sit below
+    // the open ones and carry no Approve button — "done" no longer looks like pending work.
+    const openV12177 = (c) => String(c.status || '').includes('PENDING') || c.status === 'ACCOUNTS_VERIFIED';
+    const items = (r.items || []).filter((c) => scope === 'WE' || c.canApproveDataNow || c.canApproveCmdMoneyNow || c.canVerifyAccountsMoney)
+      .sort((x, y) => Number(openV12177(y)) - Number(openV12177(x)));
     el.innerHTML = `<div class="card700" style="padding:12px 14px;">
       <div style="font-weight:900;margin-bottom:8px;">✏️ Corrections <span style="font-size:12px;color:#64748b;font-weight:700;">${items.length} shown · money items need Accounts verify → CMD approve</span></div>
       ${items.length ? `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12.5px;">
@@ -378,7 +382,7 @@
             <td style="font-weight:800;color:${d == null ? '#94a3b8' : d < 0 ? '#b91c1c' : '#15803d'};">${d == null ? '—' : (d > 0 ? '+' : '') + inr(d)}</td>
             <td>${esc(c.status)}</td>
             <td style="white-space:nowrap;">
-              ${c.canApproveDataNow || c.canApproveCmdMoneyNow ? `<button type="button" class="btn700 btn700-amber" data-cact="APPROVE_APPLY" data-id="${esc(c.requestId)}">Approve</button>` : ''}
+              ${(c.canApproveDataNow || c.canApproveCmdMoneyNow) && (String(c.status).includes('PENDING') || c.status === 'ACCOUNTS_VERIFIED') ? `<button type="button" class="btn700 btn700-amber" data-cact="APPROVE_APPLY" data-id="${esc(c.requestId)}">Approve</button>` : ''}
               ${c.canVerifyAccountsMoney && String(c.status).includes('PENDING') && c.status !== 'PENDING_CMD_APPROVAL' ? `<button type="button" class="btn700 btn700-soft" data-cact="ACCOUNTS_VERIFY" data-id="${esc(c.requestId)}">Resolve → CMD</button>` : ''}
               ${String(c.status).includes('PENDING') || c.status === 'ACCOUNTS_VERIFIED' ? `<button type="button" class="btn700 btn700-soft" style="color:#b91c1c;" data-cact="REJECT" data-id="${esc(c.requestId)}">Reject</button>` : ''}
             </td></tr>`;
@@ -390,7 +394,7 @@
       if (action === 'REJECT' && remarks === null) return;
       const res = await api('POST', '/api/v76/corrections/act', { requestId: b.getAttribute('data-id'), action, remarks: remarks || undefined });
       toast(res.ok ? `✅ ${action.replace('_', ' ')} done` : `⛔ ${res.error || 'Failed'}`);
-      if (res.ok) refresh(stage);
+      if (res.ok || res.alreadyDecided) refresh(stage); // v12.1.77: decided on another screen → reload, not a dead row
     }));
   }
 
@@ -423,8 +427,23 @@
               <button type="button" class="btn700 btn700-soft" data-oact="INFO" data-id="${esc(o.onboardingId)}">Request info</button>
               <button type="button" class="btn700 btn700-soft" style="color:#b91c1c;" data-oact="REJECT" data-gate="${esc(gate)}" data-id="${esc(o.onboardingId)}">Reject</button>` : `<span style="font-size:11.5px;color:#94a3b8;">${esc(waitOn)}</span>`}</div>
           </div></div>`;
-      }).join('') : '<div style="color:#64748b;font-size:12.5px;">No onboarding approvals waiting.</div>'}
+      }).join('') : '<div style="color:#64748b;font-size:12.5px;">No onboarding approvals waiting — every new joiner has been decided.</div><div data-onb-recent-v12177="1"></div>'}
     </div>`;
+    // v12.1.77 (TKT-2026-1171 / 1109): an empty queue read as "the onboarding tab is gone". Show the last 14 days'
+    // decided joiners read-only (same server-side redaction: no salary for HR / Sub-Admin) so staff can cross-check.
+    if (!items.length) {
+      const host = el.querySelector('[data-onb-recent-v12177]');
+      api('GET', '/api/v12143/onboarding/queue?scope=all').then((ra) => {
+        if (!host || !ra || !ra.ok) return;
+        const cutoff = Date.now() - 14 * 86400000;
+        const recent = (ra.items || []).filter((o) => !/^PENDING/i.test(String(o.approvalStatus || '')) && Date.parse(o.submittedAt || o.effectiveDate || '') >= cutoff).slice(0, 20);
+        if (!recent.length) return;
+        host.innerHTML = `<div style="font-weight:800;font-size:12.5px;margin:10px 0 6px;">Decided in the last 14 days (${recent.length}) — read-only</div>
+          ${recent.map((o) => `<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;border-bottom:1px solid #f1f5f9;padding:5px 0;font-size:12px;">
+            <span><b>${esc(o.fullName)}</b> <span style="color:#64748b;">${esc(o.role)} · ${esc(o.homeBranch)}</span></span>
+            <span style="color:${/APPROVED/i.test(o.approvalStatus) ? '#15803d' : '#64748b'};font-weight:700;">${esc(String(o.approvalStatus || '').replace(/_/g, ' '))} · joined ${esc(o.effectiveDate || '—')}</span></div>`).join('')}`;
+      }).catch(() => {});
+    }
     // v12.1.58 (Gate 177): every click answers — ⏳ Saving… → green ✓ + banner → red written error (button re-enabled).
     const A = window.SamyakActV12158;
     const run3 = (b, fn, o) => (A ? A.run(b, fn, o) : fn().then((r) => { toast(r.ok ? '✅ Done' : `⛔ ${r.error || 'Failed'}`); return r; }));

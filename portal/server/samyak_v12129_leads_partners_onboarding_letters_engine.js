@@ -33,7 +33,7 @@ const PARTNER_TEAM_EMAILS = new Set([
   'slsharma365@gmail.com', 'sham9549813971@gmail.com', 'ajitsingh7023@gmail.com'
 ]);
 
-const CANONICAL_BRAND_OWNED_27_LIST = require('./samyak_v12163_branch_master').LIVE_V12163.boPlusHoNames /* v12.1.63: PostgreSQL branches (Arpita / Mamta JV excluded) */;
+const CANONICAL_BRAND_OWNED_27_LIST = require('./samyak_v12163_branch_master').LIVE_V12163.boPlusHoNames /* v12.1.63: PostgreSQL branches (Arpita JV / franchise incl. Mamta excluded) */;
 const CANONICAL_BRAND_OWNED_27_SET = require('./samyak_v12163_branch_master').LIVE_V12163.boPlusHoSetLow;
 
 function cleanStr(v) { return String(v == null ? '' : v).trim(); }

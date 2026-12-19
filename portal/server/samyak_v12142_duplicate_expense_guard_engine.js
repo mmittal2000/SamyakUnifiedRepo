@@ -96,6 +96,18 @@ function createDuplicateExpenseGuardMiddlewareV12142(getPoolFn) {
     try {
       fp = extractExpenseFingerprintV12142(req.path, req.body);
       if (!fp || fp.confirmed || !fp.branch || !(fp.amountRs > 0)) return next();
+      /* v12177-BCS:begin */
+      // v12.1.77: a retry of a branch-cash form whose idempotency key already saved a row is not a duplicate — the route
+      // answers with that saved form (idempotentReplayV12177) and saves nothing.
+      if (req.path === '/api/v79/branch-cash/submit-smart') {
+        const bcs = require('./samyak_v12177_branch_cash_idem');
+        const key = bcs.saveFirstOnV12177() ? bcs.idemKeyFromRequestV12177(req) : '';
+        if (key) {
+          const prev = await bcs.savedFormV12177(getPool(), bcs.idsForKeyV12177(req.body && req.body.settlementMode, key, todayIstV12142()).formId).catch(() => null);
+          if (prev && bcs.sameSubmissionV12177(prev, fp.branch, fp.amountRs)) return next();
+        }
+      }
+      /* v12177-BCS:end */
 
       const key = lockKeyV12142(fp);
       const now = Date.now();

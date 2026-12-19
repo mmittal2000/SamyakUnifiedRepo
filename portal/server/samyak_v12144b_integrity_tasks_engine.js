@@ -814,6 +814,13 @@ function watchdogVerdictV12144b(m) {
   return { status: hardFail ? 'RED' : (checks.pgVsSheetsDeltaRs.pass == null ? 'AMBER' : 'GREEN'), checks };
 }
 
+/* v12177-DUP:begin */
+/** Same enrolment-id normalisation as v_canonical_student_fee_ledger (strip an "ID:" prefix and all spaces, upper-case). */
+function ADM_NORM_ID_SQL_V12177(col) {
+  return `UPPER(BTRIM(REGEXP_REPLACE(REGEXP_REPLACE(COALESCE(${col}, ''), '^ID\\s*[:\\-]?\\s*', '', 'i'), '\\s+', '', 'g')))`;
+}
+/* v12177-DUP:end */
+
 async function runIntegrityWatchdogV12144b(pool, reason) {
   const q = await pool.query(`
     SELECT
@@ -825,6 +832,17 @@ async function runIntegrityWatchdogV12144b(pool, reason) {
          SELECT COUNT(*) n FROM fee_receipts
           WHERE audit_status <> 'REJECTED' AND COALESCE(amount, 0) > 0
             AND COALESCE(payload_json->>'voided', 'false') <> 'true'
+            /* v12177-DUP:begin */
+            -- v12.1.77: mirror the canonical ledger's ADM rule (v_canonical_student_fee_ledger drops an ADM-… lump from the
+            -- Admissions sheet when the same student — normalised enrolment id — has any native, non-ADM receipt), so a
+            -- native NEW receipt + its ADM lump is not counted as a duplicate the ledger never counts.
+            AND NOT (COALESCE(receipt_no, '') ~* '^ADM-'
+                     AND ${ADM_NORM_ID_SQL_V12177('fee_receipts.enrollment_id')} IN (
+                       SELECT ${ADM_NORM_ID_SQL_V12177('t.enrollment_id')} FROM fee_receipts t
+                        WHERE COALESCE(t.receipt_no, '') !~* '^ADM-' AND COALESCE(t.enrollment_id, '') <> ''
+                          AND t.audit_status <> 'REJECTED' AND COALESCE(t.amount, 0) > 0
+                          AND COALESCE(t.payload_json->>'voided', 'false') <> 'true'))
+            /* v12177-DUP:end */
           GROUP BY enrollment_id,
                    (receipt_no ~* '^(NEW[-_]|ADM-|SH104[67]-NEW-)' OR UPPER(COALESCE(receipt_type, '')) IN ('NEW', 'NEW_ADMISSION', 'ADMISSION')),
                    COALESCE(NULLIF(SUBSTRING(COALESCE(submitted_date_ist, ''), 1, 10), ''), TO_CHAR(receipt_date, 'YYYY-MM-DD'), ''),

@@ -192,7 +192,30 @@ async function sweepSettlementCreditsV12163(pool, opts = {}) {
 async function sheetsTokenV12163() {
   // v12.1.64: Hisab Kitab is read only with a read-only OAuth refresh token (added later with --update-secrets).
   // Never the Compute Engine metadata token — the Sheet is not shared with that account (SHEET_META_HTTP_403).
-  try { return await require('./samyak_v12164_custodian_cutover').sheetsReadTokenV12164(); } catch (_e) { return ''; }
+  let tok = '';
+  try { tok = await require('./samyak_v12164_custodian_cutover').sheetsReadTokenV12164(); } catch (_e) { tok = ''; }
+  if (tok) return tok;
+  // v12.1.77 (CMD 18-Dec-2026: "make arrangements, so we don't have any constraints"): no OAuth Sheets key is set on
+  // the service, so fall back to the Cloud Run service account itself, asking for the Sheets scope only. This works
+  // once CMD shares the 2026 Fees Received + Hisab Kitab workbooks with that account (Editor); until then Google
+  // answers 403 and writers keep their rows queued (the daily mismatch check shows them). Kill switch: =0.
+  if (String(process.env.SAMYAK_V12177_SHEETS_VIA_COMPUTE_SA || '1') === '0') return '';
+  return sheetsComputeSaTokenV12177();
+}
+let computeSaTokCacheV12177 = { tok: '', exp: 0 };
+async function sheetsComputeSaTokenV12177(fetchImpl) {
+  const now = Date.now();
+  if (computeSaTokCacheV12177.tok && computeSaTokCacheV12177.exp - 60000 > now) return computeSaTokCacheV12177.tok;
+  const f = fetchImpl || fetch;
+  try {
+    const r = await f('http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token?scopes=' +
+      encodeURIComponent('https://www.googleapis.com/auth/spreadsheets'), { headers: { 'Metadata-Flavor': 'Google' }, signal: AbortSignal.timeout(2500) });
+    if (!r || !r.ok) return '';
+    const j = await r.json();
+    const tok = cleanStr(j && j.access_token);
+    if (tok) computeSaTokCacheV12177 = { tok, exp: now + Math.max(60, Number(j.expires_in) || 0) * 1000 };
+    return tok;
+  } catch (_e) { return ''; }
 }
 async function sheetsGetV12163(token, sheetId, pathPart) {
   const url = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}${pathPart}`;
@@ -546,6 +569,7 @@ module.exports = {
   VER_V12163_CL,
   HISAB_KITAB_SHEET_ID_V12163,
   FEES_FORM_SHEET_ID_V12163,
+  sheetsComputeSaTokenV12177,
   INACTIVE_CUSTODIANS_V12163,
   PROOF_REFUSAL_RE_V12163,
   LEDGER_ROWS_SQL_V12163,

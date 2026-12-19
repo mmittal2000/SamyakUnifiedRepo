@@ -652,7 +652,10 @@
   function measureQuick() {
     const q = document.getElementById('s173Quick');
     const r = q ? q.getBoundingClientRect() : null;
-    const shown = Boolean(r && r.height > 0 && r.width > 0 && getComputedStyle(q).display !== 'none' && getComputedStyle(q).visibility !== 'hidden');
+    // v12.1.77: the strip can be dragged anywhere (inline left/top). Only a strip in its own bottom place stacks with
+    // the bottom bar and Kanha; a dragged strip leaves the page padding and Kanha where they normally sit.
+    const docked = Boolean(q && !q.style.left && !q.style.top);
+    const shown = Boolean(docked && r && r.height > 0 && r.width > 0 && getComputedStyle(q).display !== 'none' && getComputedStyle(q).visibility !== 'hidden');
     const h = shown ? Math.ceil(r.height) + 'px' : '0px';
     if (root.getAttribute('data-smyk12174-quick') !== (shown ? '1' : '0')) root.setAttribute('data-smyk12174-quick', shown ? '1' : '0');
     if (root.style.getPropertyValue('--smyk12174-quick-h') !== h) root.style.setProperty('--smyk12174-quick-h', h);

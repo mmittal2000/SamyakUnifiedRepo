@@ -1460,7 +1460,7 @@ function mountV12127Routes(app, deps = {}) {
     );
     return true;
   }
-  /** Rakesh (HR) may assign shifts only to Brand-Owned / HQ staff — Partner, Arpita & Mamta JV staff are 403. */
+  /** Rakesh (HR) may assign shifts only to Brand-Owned / HQ staff — Partner (incl. Mamta's franchise) & Arpita JV staff are 403. */
   async function isShiftTargetAllowedForViewerV12143(viewer, targetEm) {
     if (viewer.isCmd || viewer.isAdmin) return true;
     if (!targetEm) return true;
@@ -1498,7 +1498,7 @@ function mountV12127Routes(app, deps = {}) {
   app.post('/api/v12127/pulse/shifts', async (req, res) => {
     const b = req.body || {};
     const viewer = resolveViewer(req, b);
-    // v12.1.43: HR (Rakesh) + HO Admin + CMD may assign; Rakesh is 403 on Partner / Arpita / Mamta JV staff.
+    // v12.1.43: HR (Rakesh) + HO Admin + CMD may assign; Rakesh is 403 on Partner (incl. Mamta's franchise) / Arpita JV staff.
     if (!viewer.isRakesh && !viewer.isCmd && !viewer.isAdmin) {
       return res.status(403).json({ ok: false, error: 'Only HR (Rakesh), HO Admin or CMD can create/assign shifts.' });
     }

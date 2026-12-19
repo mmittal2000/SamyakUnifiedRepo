@@ -991,17 +991,17 @@ const BRAND_OWNED_XFER_BRANCHES_V835 = require('./samyak_v12163_branch_master').
 
 // ============================================================================
 // v8.7.1 STRICT BRAND-OWNED-ONLY RAZORPAY ELIGIBILITY & BRANCH GUARD
-// Excludes all 148 Franchise Partner centers + 4 Arpita JV + 5 Mamta JV centers!
+// Excludes all 148 Franchise Partner centers (incl. Mamta's 5 franchise centres) + 4 Arpita JV centres!
 // ============================================================================
 const ACTIVE_BRAND_OWNED_HUBS_V871 = require('./samyak_v12163_branch_master').LIVE_V12163.boPlusHoNames /* v12.1.63: Brand-Owned + FOCO (Active) + HO */;
 const ALL_BRAND_OWNED_WITH_XFER_SET_V871 = require('./samyak_v12163_branch_master').LIVE_V12163.boAllSetLow;
-const STRICT_NON_BO_PARTNER_JV_SET_V871 = require('./samyak_v12163_branch_master').LIVE_V12163.jvSetLow /* Arpita + Mamta JV from PostgreSQL branches */;
+const STRICT_NON_BO_PARTNER_JV_SET_V871 = require('./samyak_v12163_branch_master').LIVE_V12163.partnerGroupWallSetLow /* v12.1.77: Arpita JV + Mamta's franchise group (same centres as before) from PostgreSQL branches */;
 
 // v12.1.42: Razorpay 1-Click UPI QR / WhatsApp Link gate falsely blocked Brand-Owned centres passed as a branch
 // CODE ("RJ_JAIPUR_HATHOJ" — admissions.branch_code / fee_receipts.branch_code) and Brand-Owned (Self-Own) centres
 // outside the v871 list (e.g. "RJ - Dausa - Lalsot Road"). Codes are resolved to the canonical label via an
 // alphanumeric-compact key, and eligibility also consults the canonical Brand-Owned SSOT
-// (samyak_v1212_brand_owned_truth_helper.isCanonicalBrandOwnedBranchV1212). Arpita / Mamta JV and the helper's explicit
+// (samyak_v1212_brand_owned_truth_helper.isCanonicalBrandOwnedBranchV1212). Arpita JV, Mamta's franchise centres and the helper's explicit
 // Franchise list stay blocked first.
 let brandOwnedTruthHelperV12142 = null;
 function getBrandOwnedTruthHelperV12142() {

@@ -113,10 +113,25 @@
     { re: /(amount|fee|paid|price)/i, test: function (v) { var n = Number(String(v).replace(/[₹,\s]/g, '')); return n > 0 ? '' : 'Rakam ₹0 se zyada honi chahiye.'; } },
     { re: /(enrol+ment|enrol.?id|student.?id)/i, test: function (v) { return /^[A-Za-z0-9-]{6,20}$/.test(v.trim()) ? '' : 'Student ID poora likhiye — jaise 2604-21015.'; } }
   ];
+  var ID_OR_MOBILE_V12177 = { test: function (v) {
+    var t = String(v || '').trim();
+    if (/^[A-Za-z0-9-]{6,20}$/.test(t) && /[-A-Za-z]/.test(t)) return '';
+    var d = t.replace(/\D/g, ''); if (d.length > 10 && d.indexOf('91') === 0) d = d.slice(-10);
+    return /^[6-9]\d{9}$/.test(d) ? '' : 'Student ID (jaise 2604-21015) ya 10 digit mobile likhiye.';
+  } };
+  // v12.1.77: in a row (input + Auto Fetch button) the hint goes UNDER the row, never squeezing the input.
+  function hintAnchorV12177(el) {
+    var p = el.parentNode;
+    try { var cs = p && p.children.length > 1 ? getComputedStyle(p) : null; if (cs && /flex/.test(cs.display) && !/column/.test(cs.flexDirection)) return p; } catch (_e) { /* old browser */ }
+    return el;
+  }
   function ruleFor(el) {
     if (!el || el.type === 'password' || el.type === 'hidden' || el.type === 'checkbox' || el.type === 'radio' || el.readOnly) return null;
     var key = [el.name, el.id, el.getAttribute('placeholder'), el.getAttribute('aria-label')].join(' ');
     if (/search|filter|otp|captcha/i.test(key)) return null;
+    // v12.1.77 (TKT-2026-1104): a box that takes "Student ID OR mobile" (placeholder "2612-21005 or 10-digit Mobile")
+    // matched the mobile rule first, so a correct Student ID was flagged. Either value is fine there.
+    if (RULES[0].re.test(key) && /(enrol|student.?id|\d{4}-\d{4,6})/i.test(key)) return ID_OR_MOBILE_V12177;
     for (var i = 0; i < RULES.length; i++) if (RULES[i].re.test(key)) return RULES[i];
     return null;
   }
@@ -125,10 +140,11 @@
     if (!el || !/^(INPUT|TEXTAREA)$/.test(el.tagName) || !el.closest('form, #smyk700AppleOsStage, .s163-card, [role="dialog"], [data-form]')) return;
     var r = ruleFor(el); if (!r) return;
     var v = String(el.value || '').trim();
-    var hint = el.parentNode && el.parentNode.querySelector(':scope > .s165-hint[data-for="' + (el.name || el.id) + '"]');
+    var anchor = hintAnchorV12177(el); var forKey = el.name || el.id || '';
+    var hint = anchor.nextElementSibling && anchor.nextElementSibling.classList && anchor.nextElementSibling.classList.contains('s165-hint') && anchor.nextElementSibling.getAttribute('data-for') === forKey ? anchor.nextElementSibling : null;
     var problem = v ? r.test(v) : '';
     if (!problem) { if (hint) hint.remove(); return; }
-    if (!hint) { hint = document.createElement('span'); hint.className = 's165-hint'; hint.setAttribute('data-for', el.name || el.id || ''); el.insertAdjacentElement('afterend', hint); }
+    if (!hint) { hint = document.createElement('span'); hint.className = 's165-hint'; hint.setAttribute('data-for', forKey); if (anchor !== el) hint.style.display = 'block'; anchor.insertAdjacentElement('afterend', hint); }
     hint.textContent = '⚠️ ' + problem;
   }, true);
 

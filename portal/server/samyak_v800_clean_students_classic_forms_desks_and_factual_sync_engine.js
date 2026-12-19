@@ -1710,6 +1710,78 @@ async function recordHisabSheetRowFromGasV12172(pool, formId, gasRes) {
   return n;
 }
 
+/* v12177-R38:begin */
+// v12.1.77 R38 (Accounts, 18-Dec-2026: Sanganer ₹1,500 PSET-454693-775 in Shankar's Hisab tab twice — R2261 cutover push,
+// R2266 GAS write of 18-Dec from this outbox). The v12.1.72 guard above is fail-open: no pool, or any error in its lookup
+// (swallowed to null), sends the custodian givenTo and GAS appends a second Hisab credit. Idempotency key = the form id:
+//   1. the lookup must answer (no pool / query error → no GAS call this pass, retried later — fail closed);
+//   2. before the FIRST send that names a custodian, a claim row is written to samyak_v12164_hisab_push_log (hk_ref UNIQUE,
+//      the same one-row-per-entry log as the 16-Dec cutover push). Only the pass that inserts the claim may send the
+//      custodian; every later pass (retry, second instance, timeout whose write may have landed) sends the neutral givenTo
+//      (Exp row only — GAS's own [formId] scan answers an existing Exp row);
+//   3. a clean GAS refusal (nothing written) releases the claim (FAILED_CHECK_SHEET + marker, re-claimable); a GAS success
+//      marks it PUSHED (+ the Hisab row from hkSynced); a timeout keeps it CLAIMED — never a second custodian send.
+const HISAB_CLAIM_BY_V12177 = 'v12177-outbox-hisab-claim';
+const HISAB_CLAIM_REFUSED_V12177 = 'V12177_GAS_REFUSED_NOT_WRITTEN';
+function custodianFromGivenToV12177(givenTo) {
+  const m = cleanStr(givenTo).match(/shankar|zahid|ankit|anand|rakesh|krishna|sarwar|^dev\b|^ajit\b/i);
+  return m ? m[0].charAt(0).toUpperCase() + m[0].slice(1).toLowerCase() : '';
+}
+/**
+ * Strict gate before a settlement is sent to GAS with a custodian givenTo. Throws when PostgreSQL cannot answer.
+ * Returns { claimed: true, pushId, hkRef } (this pass may name the custodian) or { claimed: false, row } (send neutral).
+ */
+async function hisabCreditGateV12177(pool, item, expPay) {
+  const fid = cleanStr(item && item.formId);
+  if (!pool || typeof pool.query !== 'function' || !fid) throw new Error('HISAB_GATE_NO_PG_V12177: Hisab credit not proven absent — retry later');
+  const posted = await pool.query(
+    `SELECT sheet_row AS sr FROM custodian_ledger_v12163
+      WHERE source_form_id = $1 AND direction = 'CREDIT' AND COALESCE(sheet_row, 0) > 1
+     UNION ALL
+     SELECT sheet_row FROM samyak_v12164_hisab_push_log
+      WHERE (source_form_id = $1 OR hk_ref = $1) AND direction = 'CREDIT' AND status = 'PUSHED'
+     LIMIT 1`, [fid]);
+  if (posted.rows && posted.rows[0]) return { claimed: false, posted: true, row: Number(posted.rows[0].sr || 0) };
+  const led = ((await pool.query(
+    `SELECT hk_ref, custodian_key, amount_rs, to_char(entry_date, 'YYYY-MM-DD') AS ymd, for_branch FROM custodian_ledger_v12163
+      WHERE source_form_id = $1 AND direction = 'CREDIT' ORDER BY ledger_id LIMIT 1`, [fid])).rows || [])[0] || {};
+  const hkRef = cleanStr(led.hk_ref) || fid;
+  const p = (item && item.normalizedPayload) || {};
+  const amt = Number(led.amount_rs) > 0 ? Number(led.amount_rs) : Math.max(1, Number(expPay && expPay.amount) || Number(item.amountRs) || 1);
+  const ymd = cleanStr(led.ymd) || (/^\d{4}-\d{2}-\d{2}/.test(cleanStr(p.submittedDate)) ? cleanStr(p.submittedDate).slice(0, 10) : new Date(Date.now() + 19800000).toISOString().slice(0, 10));
+  const claim = await pool.query(
+    `INSERT INTO samyak_v12164_hisab_push_log AS p (hk_ref, source_form_id, custodian_key, direction, amount_rs, entry_date, for_branch, narration, status, attempts, planned_by)
+     VALUES ($1, $2, $3, 'CREDIT', $4, $5::date, $6, $7, 'CLAIMED', 1, $8)
+     ON CONFLICT (hk_ref) DO UPDATE SET status = 'CLAIMED', attempts = p.attempts + 1, last_error = NULL
+      WHERE p.status = 'FAILED_CHECK_SHEET' AND p.last_error = $9
+     RETURNING push_id`,
+    [hkRef, fid, cleanStr(led.custodian_key) || custodianFromGivenToV12177(expPay && expPay.givenTo) || 'UNKNOWN', amt, ymd,
+      cleanStr(led.for_branch || (expPay && expPay.forBranch)).slice(0, 160), `v12.1.77 outbox claim: one Hisab credit for [${fid}]`, HISAB_CLAIM_BY_V12177, HISAB_CLAIM_REFUSED_V12177]);
+  if (claim.rows && claim.rows[0]) return { claimed: true, pushId: claim.rows[0].push_id, hkRef };
+  const ex = ((await pool.query(`SELECT status, sheet_row FROM samyak_v12164_hisab_push_log WHERE hk_ref = $1`, [hkRef])).rows || [])[0] || {};
+  return { claimed: false, posted: false, status: cleanStr(ex.status), row: Number(ex.sheet_row || 0) };
+}
+/** Pure — a thrown GAS error that is a validation refusal (nothing written). Timeouts / transport errors are not. */
+function gasRefusedNothingWrittenV12177(err) {
+  const m = cleanStr(err && (err.message || err));
+  if (!m || /timeout|timed out|ETIMEDOUT|ECONNRESET|EPIPE|socket|network|fetch failed|abort|HTTP\s*5\d\d|\b50[234]\b|maximum execution time|already/i.test(m)) return false;
+  return /mandatory|required|invalid|not allowed|blocked|refused|rejected/i.test(m);
+}
+/** GAS answered for a claimed send: ok → PUSHED (+ Hisab row from hkSynced); refused → released for a later pass. */
+async function settleHisabClaimV12177(pool, gate, gasRes, ok) {
+  if (!pool || !gate || !gate.claimed || !gate.pushId) return 0;
+  if (!ok) {
+    const r = await pool.query(`UPDATE samyak_v12164_hisab_push_log SET status = 'FAILED_CHECK_SHEET', last_error = $2 WHERE push_id = $1 AND status = 'CLAIMED'`,
+      [gate.pushId, HISAB_CLAIM_REFUSED_V12177]).catch(() => ({ rowCount: 0 }));
+    return r.rowCount || 0;
+  }
+  const h = parseGasHisabSyncedV12172(gasRes && gasRes.hkSynced).find((x) => x.kind === 'CREDIT' && x.row > 1) || null;
+  const r = await pool.query(`UPDATE samyak_v12164_hisab_push_log SET status = 'PUSHED', sheet_row = $2, pushed_at = NOW(), last_error = $3 WHERE push_id = $1`,
+    [gate.pushId, h ? h.row : null, h ? null : 'V12177_GAS_OK_HISAB_ROW_NOT_REPORTED']).catch(() => ({ rowCount: 0 }));
+  return r.rowCount || 0;
+}
+/* v12177-R38:end */
+
 async function hydrateProofBase64FromVaultIfPresentV833(pool, formId) {
   if (!pool || !formId) return null;
   const slots = await hydrateMultiSlotVaultProofsV851(pool, formId);
@@ -2793,6 +2865,13 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
             if (hisabPostedV12172) {
               expPay.givenTo = hisabNeutralGivenToV12172(hisabPostedV12172);
             }
+            /* v12177-R38:begin */
+            let hisabGateV12177 = null;
+            if (!hisabPostedV12172 && expPay.settlementMode !== 'EXPENSE' && GAS_CUSTODIAN_SUBSTR_V12172.test(cleanStr(expPay.givenTo))) {
+              hisabGateV12177 = await hisabCreditGateV12177(pool, item, expPay); // throws → markItemRetry, no GAS call
+              if (!hisabGateV12177.claimed) expPay.givenTo = hisabNeutralGivenToV12172({ row: hisabGateV12177.row });
+            }
+            /* v12177-R38:end */
             const slotsExp = await hydrateMultiSlotVaultProofsV851(pool, item.formId);
             const vaultProof = slotsExp.bill || slotsExp.any;
             // v12.1.72: the live GAS @352 refuses URL-only proof on the Exp path, so the vault photo must travel inline.
@@ -2805,13 +2884,24 @@ async function runScheduledSheetsOutboxSweepV800(pool, { maxBatch = 4, allowUpst
             } else {
               expPay.proofBase64 = '';
             }
-            const expRes = await Promise.race([
-              rpcFn('submitSmartExpenseEntryV8', [realCreds, expPay]),
-              new Promise((_, rej) => setTimeout(() => rej(new Error('EXP_SHEETS_TIMEOUT_65S')), SHEETS_SYNC_CONFIG_V834.expenseTimeoutMs))
-            ]);
+            /* v12177-R38:begin */
+            let expRes;
+            try {
+              expRes = await Promise.race([
+                rpcFn('submitSmartExpenseEntryV8', [realCreds, expPay]),
+                new Promise((_, rej) => setTimeout(() => rej(new Error('EXP_SHEETS_TIMEOUT_65S')), SHEETS_SYNC_CONFIG_V834.expenseTimeoutMs))
+              ]);
+            } catch (eRpcV12177) {
+              // A timeout / transport error may still have written the rows: the claim stays (no second custodian send).
+              if (hisabGateV12177 && gasRefusedNothingWrittenV12177(eRpcV12177)) await settleHisabClaimV12177(pool, hisabGateV12177, null, false);
+              throw eRpcV12177;
+            }
             if (expRes && (expRes.ok === false || expRes.error)) {
+              if (hisabGateV12177) await settleHisabClaimV12177(pool, hisabGateV12177, expRes, false);
               throw new Error(cleanStr(expRes.error || expRes.message || 'EXP_UPSTREAM_REJECTED'));
             }
+            if (hisabGateV12177) await settleHisabClaimV12177(pool, hisabGateV12177, expRes, true);
+            /* v12177-R38:end */
             const expSyncedV12172 = await markItemSynced(item, 'Synced to Exp & Hisab Kitab', extractConfirmedSheetRowV1052(expRes), false);
             if (expSyncedV12172 && !hisabPostedV12172) await recordHisabSheetRowFromGasV12172(pool, item.formId, expRes);
           } else if (item.gasFnName === 'syncPortalLeadToCrmSheetV294' || item.gasFnName === 'syncPortalCertReqToSheetV294' || item.gasFnName === 'syncPortalAuxFormToSheetV297') {
@@ -4411,6 +4501,13 @@ module.exports = {
   parseGasHisabSyncedV12172,
   hisabSheetRowAlreadyPostedV12172,
   recordHisabSheetRowFromGasV12172,
+  /* v12177-R38:begin */
+  hisabCreditGateV12177,
+  settleHisabClaimV12177,
+  gasRefusedNothingWrittenV12177,
+  custodianFromGivenToV12177,
+  HISAB_CLAIM_REFUSED_V12177,
+  /* v12177-R38:end */
   PROOF_INLINE_MAX_B64_V12172,
   GAS_EXP_SAFE_PROOF_B64_V12172,
   shrinkProofJpegForGasV12172

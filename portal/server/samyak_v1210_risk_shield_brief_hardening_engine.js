@@ -9,7 +9,7 @@
  *     from live PostgreSQL tables (attendance, fees/dues, follow-ups).
  *  2. Strict Brand-Owned Firewall: Enforces assertBrandOwnedEntityCommsAllowed()
  *     returning HTTP 403 for Partners, Franchisees, Arpita's 4 NCR JV centers,
- *     and Mamta's 5 JV centers on student/academic morning briefs & WA comms.
+ *     and Mamta's 5 franchise centres on student/academic morning briefs & WA comms.
  *  3. Grounded Immutable Receipts: Referral & QR receipts link directly to
  *     PostgreSQL financial_ledger_immutable (ledger_txn_id + SHA-256 QR hash).
  *  4. Idempotent 1-Way Ledger Outbox Guard: Guarantees PG -> Sheets mirror
@@ -485,7 +485,7 @@ function mountV1210RiskShieldBriefHardeningRoutes(app, deps = {}) {
     const branch = cleanStr(q.branch || b.branch || (actor.isCmd ? 'ALL_BRAND_OWNED' : ''));
     const isAllBo = cleanLow(branch) === 'all_brand_owned' || cleanLow(branch) === 'all';
 
-    // Strict Brand-Owned Firewall: reject Partners, Arpita's 4 NCR JV centers, Mamta's 5 JV centers & Franchisees!
+    // Strict Brand-Owned Firewall: reject Partners, Arpita's 4 NCR JV centers & Franchisees (incl. Mamta's 5)!
     if (actor.isPartner || !isAllBo) {
       const gate = feeAckGate.assertBrandOwnedEntityCommsAllowed({
         branch,

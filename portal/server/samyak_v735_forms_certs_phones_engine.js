@@ -13,6 +13,7 @@ const v770Engine = require('./samyak_v770_automations_variables_recon_and_approv
 const ssotV1218 = require('./samyak_v1218_canonical_ssot_sync_engine');
 const studentLedgerV12119 = require('./samyak_v12119_canonical_student_fee_ledger_engine');
 const truthLockV12136 = require('./samyak_v12136_global_truth_lock_engine');
+const royaltyHoldV12173r = require('./samyak_royalty_hold_v12173r'); // v12.1.73r Certificates Royalty Hold tab (HO only)
 const studentIdRangeV12175 = require('./samyak_v12175_student_id_range_guard');
 const crypto = require('crypto');
 
@@ -2836,7 +2837,8 @@ function mountV735Routes(app, getPool, v700Api) {
           allowedBranches: scopedBranches,
           q: req.query.q || '',
           page,
-          pageSize
+          pageSize,
+          hoView: royaltyHoldV12173r.isHoCertViewerV12173R(viewer) // v12.1.73r: Royalty Hold tab is Head-Office only
         });
         if (canonRes && canonRes.ok) {
           // v12.1.19 P0 SSOT: Enrich current page items directly from canonical `v_canonical_student_fee_ledger` (normalized enrollment_id!)
@@ -2892,7 +2894,8 @@ function mountV735Routes(app, getPool, v700Api) {
             page: canonRes.page,
             pageSize: canonRes.pageSize,
             totalPages: canonRes.totalPages,
-            items: enrichedItems
+            items: enrichedItems,
+            ...(canonRes.royaltyHold ? { royaltyHold: canonRes.royaltyHold } : {})
           });
         }
       } catch (_eCanonCert) {}
