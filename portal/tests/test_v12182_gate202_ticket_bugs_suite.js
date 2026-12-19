@@ -200,6 +200,15 @@ const intakeRow = (o) => Object.assign({ intake_id: 'CIN-1', enrollment_id: '261
     check('D4 helpers module is pure (no require, no pool)', !/require\(/.test(helperSrc) && !/\.query\(/.test(helperSrc));
   }
 
+  console.log('E. TKT-2026-1105 reporter can close their own open ticket');
+  {
+    const hd = require('fs').readFileSync(require('path').join(__dirname, '../public/portal-cdn/v260/samyak-v1219-helpdesk-tickets.js'), 'utf8');
+    check('E1 reporter (not assignee) sees "Close (no longer needed)" on OPEN / IN_PROGRESS / REOPENED', /isReporter && !isAssignee && \['OPEN', 'IN_PROGRESS', 'REOPENED'\]\.includes\(t\.status\)[^\n]*data-act="withdraw"/.test(hd));
+    check('E2 withdraw sends confirm_close with a "Closed by reporter" note; cancel sends nothing', /act === 'withdraw'[\s\S]{0,400}if \(why === null\) return;[\s\S]{0,200}action: 'confirm_close', resolutionNote: 'Closed by reporter: '/.test(hd));
+    const eng = require('fs').readFileSync(require('path').join(__dirname, '../server/samyak_v1219_helpdesk_ticketing_engine.js'), 'utf8');
+    check('E3 server already lets the reporter confirm_close (no server change needed)', /action === 'confirm_close'[\s\S]{0,300}if \(!isReporter && !isAdmin\)/.test(eng));
+  }
+
   console.log(`\nGate 202: ${pass} passed, ${fail} failed${fail ? ' — ' + failed.join(' | ') : ''}`);
   process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error('Gate 202 crashed:', e && e.stack); process.exit(1); });

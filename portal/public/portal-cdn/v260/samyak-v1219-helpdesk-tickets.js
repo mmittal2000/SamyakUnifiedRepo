@@ -830,6 +830,7 @@
                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
                   ${isAssignee && ['OPEN', 'REOPENED'].includes(t.status) ? `<button type="button" class="smyk1219-btn smyk1219-btn-ghost smyk1219-act" data-act="start" data-tid="${escHtml(t.ticketId)}">▶ Start Work</button>` : ''}
                   ${isAssignee && ['OPEN', 'IN_PROGRESS', 'REOPENED'].includes(t.status) ? `<button type="button" class="smyk1219-btn smyk1219-btn-pri smyk1219-act" data-act="resolve" data-tid="${escHtml(t.ticketId)}">✅ Mark Resolved</button>` : ''}
+                  ${isReporter && !isAssignee && ['OPEN', 'IN_PROGRESS', 'REOPENED'].includes(t.status) ? `<button type="button" class="smyk1219-btn smyk1219-btn-ghost smyk1219-act" data-act="withdraw" data-tid="${escHtml(t.ticketId)}" title="v12.1.82 (TKT-2026-1105): close your own ticket when it is no longer needed">✖ Close (no longer needed)</button>` : ''}
                   ${(isReporter || ctx.isAdmin) && t.status === 'RESOLVED' ? `
                     <button type="button" class="smyk1219-btn smyk1219-btn-ok smyk1219-act" data-act="confirm_close" data-tid="${escHtml(t.ticketId)}">✅ Confirm Closed</button>
                     <button type="button" class="smyk1219-btn smyk1219-btn-warn smyk1219-act" data-act="reopen" data-tid="${escHtml(t.ticketId)}">🔁 Re-open (Not Fixed)</button>
@@ -855,6 +856,11 @@
               payload = { status: 'RESOLVED', resolutionNote: note };
             } else if (act === 'confirm_close') {
               payload = { action: 'confirm_close' };
+            } else if (act === 'withdraw') {
+              // v12.1.82 (TKT-2026-1105): the reporter could only close after someone marked it Resolved — a closing comment left it open.
+              const why = window.prompt('Close this ticket? Short reason (optional):', 'No longer needed');
+              if (why === null) return;
+              payload = { action: 'confirm_close', resolutionNote: 'Closed by reporter: ' + (String(why).trim() || 'No longer needed') };
             } else if (act === 'reopen') {
               const reason = window.prompt('Why is this issue still not fixed?', 'Issue persists') || 'Not fixed';
               payload = { action: 'reopen', reopenReason: reason };
