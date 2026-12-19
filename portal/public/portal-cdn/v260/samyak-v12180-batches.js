@@ -67,7 +67,7 @@
   function q(sel) { var b = document.getElementById('s180Sheet'); return b ? b.querySelector(sel) : null; }
   function qa(sel) { var b = document.getElementById('s180Sheet'); return b ? Array.prototype.slice.call(b.querySelectorAll(sel)) : []; }
   var MODE_LABEL = { CLASSROOM: 'Offline', ONLINE: 'Online', HYBRID: 'Hybrid' };
-  var ROLE_LABEL = { admin: 'All branches', rakesh: 'Brand-Owned + HO', manager: 'Branch manager', counselor: 'Counselor', faculty: 'Faculty — my batches', staff: 'My branches', readonly: 'View only' };
+  var ROLE_LABEL = { admin: 'All branches', rakesh: 'Brand-Owned + HO', manager: 'Branch manager', counselor: 'Counselor', faculty: 'Faculty — my batches', staff: 'My branches', audit: 'Audit — can edit' };
 
   var B = { known: false, has: false, tried: 0, on: false, meta: null, data: null, view: 'list', f: { q: '', status: 'ACTIVE', branch: '', pace: '', rollcall: '', mine: false }, wiz: null, batch: null, rc: null, msg: '', unb: null, unbSel: {} };
 

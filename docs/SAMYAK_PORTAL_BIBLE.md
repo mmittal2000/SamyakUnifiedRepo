@@ -1582,13 +1582,13 @@ Display-only release from the read-only 12-screen visual audit of v12.1.72 (`~/D
   - `samyak_batch_attendance_v12180` — PK (`batch_id`, `enrollment_id`, `att_date`), `status` P | A | L, `remark`, `marked_by/at`, `updated_by/at`. Saved with an upsert, so saving the same roll-call twice changes nothing.
   - `samyak_batch_diary_v12180` — PK (`batch_id`, `diary_date`), `topic` NOT NULL, `homework_url`, P / A / L counts, `backdated_days`, `flagged`.
   - `samyak_batch_audit_v12180` — append-only (trigger refuses UPDATE / DELETE): `action`, `batch_id`, `enrollment_id`, `att_date`, `old_value`, `new_value`, `reason`, `actor_email`, `actor_role`, `at`.
-  - Created at first use (`ensureSchemaV12180`, IF NOT EXISTS). If they already exist no DDL runs, so read-only copies work. If the DDL is refused the routes answer `409` "Batch Management turns on after the release data step". Reviewed copy with an undo note: `portal/migrations/v12180/001_batch_management.sql` (NOT APPLIED).
+  - Created at first use (`ensureSchemaV12180`, IF NOT EXISTS). If they already exist no DDL runs, so read-only copies work. If the DDL is refused the routes answer `409` "Batch Management turns on after the release data step". Reviewed copy with an undo note: `portal/migrations/v12180/001_batch_management.sql` — **APPLIED on live 19-Dec-2026 ~12:35 IST** with CMD's yes ("Yes, add them"): dry run first, then COMMIT; batch table 16 → 30 columns, its 3 rows unchanged, receipts 2,631 / ₹1,53,90,315, canonical fees paid and admissions 47,423 unchanged.
 - **Module:** `portal/server/samyak_v12180_batch_management.js`, mounted in `index.js` right after v12.1.79 with `{ getPool, samyakV700 }`.
 - **Who sees what** (verified cookie identity via `resolveViewerV12144`; View-As is judged as the viewed person; branch scope reuses `batchScopeV12163` = Branch Master key, area + city, never area alone):
-  - CMD and sub-admins: every branch. Rakesh: Brand-Owned + HO.
+  - CMD and sub-admins: every branch. Rakesh: Brand-Owned + HO. Both have every action (create, edit, roll-call, older corrections, contact), whatever `SAMYAK_BATCH_CREATE_V12180` says (CMD 19-Dec-2026 12:29 IST: "Rakesh and admins need to have all access").
   - Branch managers / branch logins / HQ, counselors, other staff: their own branches (v700 `allowedBranches` + their `staff_users` branch).
   - Faculty: only batches assigned to them (`faculty_email`; older batches by name), plus batches they created. They may create batches, change timing and details, manage students and take the roll-call. They never receive fee figures.
-  - Audit / Accounts: view only.
+  - Audit (`isAudit` or an Audit role): edit — create (while the switch is `all`), change details, take / change the roll-call and correct older days with a reason, all audited; their own branches. Accounts (`isAccounts` or an Accounts role, with no academic job): no tab, `403 BATCHES_FORBIDDEN_V12180` (CMD 19-Dec-2026 12:29 IST: "Audit - edit / Accounts - view and infact they donr need to see"). An Accounts person who is also a manager / counselor / faculty is judged by that job.
   - Partners, Arpita (JV) and Mamta (franchise): `403 BATCHES_FORBIDDEN_V12180` (`PARTNERS_ALLOWED_V12180 = false`). The franchise sales / support team (not branch staff) also `403` — no leakage into Franchise BDM / Hiring.
 - **Routes** (all `Cache-Control: no-store`):
   - `GET /api/v12180/batches-meta` — role and what it may do (the client shows the tab only on `ok`).
@@ -1601,7 +1601,7 @@ Display-only release from the read-only 12-screen visual audit of v12.1.72 (`~/D
   - `POST /api/v12180/batches/:id/close` — COMPLETED, or CANCELLED when no class was ever held (the table's CHECK has no ARCHIVED). Never deleted. Returns "Eligible for Certificate" / "Clear ₹X Due Before Certificate" per student (not to faculty).
   - `GET|PUT /api/v12180/batches/:id/rollcall` — read / save a day (topic required, homework link optional, `https://` only).
   - `GET /api/v12180/batches/:id/history` — marks, class diary, audit list.
-  - `POST /api/v12180/batches/:id/attendance/correct` — branch manager / Rakesh / CMD / sub-admin, any day, reason required, audited.
+  - `POST /api/v12180/batches/:id/attendance/correct` — branch manager / audit / Rakesh / CMD / sub-admin, any day, reason required, audited.
 - **Rules (each a named constant or env switch — a CMD answer is a one-line change):**
   - `SAMYAK_BATCH_CREATE_V12180` = `all` (default) | `counselor` (only branch counselors + CMD / sub-admins create).
   - Overlapping timings allowed; the same faculty at an overlapping time on a shared weekday is a warning only.
@@ -1612,7 +1612,7 @@ Display-only release from the read-only 12-screen visual audit of v12.1.72 (`~/D
   - `STUDENT_VIEW_V12180 = false`: no student-login attendance view in this release.
   - Pace: On Track / Lagging (< 90 % of the sessions the pattern expects by today) / Overdue (past end date) / Done.
 - **Writes outside its own tables (each audited):** `admissions.faculty_name` only when blank (assigning students to a batch with a faculty); open `FLG-FAC-<id>` "Assign Main Trainer" tasks → `Done`; the Irregular task (insert, `ON CONFLICT DO NOTHING`). No fee, receipt, cash, custodian, ledger or Sheet write; no GAS; no e-mail.
-- **Client:** `portal/public/portal-cdn/v260/samyak-v12180-batches.js` (boot list + classic tag right after `samyak-v12176-verify.js`; boot bundle `samyak-boot-v12154.96363bbaf3.js`, core `samyak-core-v12154.e21e2efb5d.js`).
+- **Client:** `portal/public/portal-cdn/v260/samyak-v12180-batches.js` (boot list + classic tag right after `samyak-v12176-verify.js`; boot bundle `samyak-boot-v12154.c087636f5a.js`, core `samyak-core-v12154.e21e2efb5d.js`).
   - "📚 Batches" in the top bar (a small 📚 float on phones) for the roles above; opens a full-screen sheet over the page (the page underneath is not hidden), × or Esc closes, a menu tap closes.
   - KPI strip, filters and search, My Batches for faculty, step-by-step wizard Branch → Course → Faculty → Days & time → Students → Review (code suggested, editable), roll-call drawer (P / A / L, Mark All Present, remark, topic, homework), students (add / pause / resume / completed / move), history with the who-changed-what list and the manager correction form, Unbatched → Assign to Batch. No `window.prompt` / `confirm`. Laid out for 1440×900 and 390×844.
   - Students → "📅 Attendance & Batches" shows an "Open Batch Management" button above the older list; the old v9.7.0 "🗓️ Batches" pill opens the new tab.

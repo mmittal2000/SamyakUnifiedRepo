@@ -186,8 +186,14 @@ function fakeRes() {
   check('Z10b v12.1.43b change limited to the custodian read filter (who sees all custodians + route list), no SQL', v43bAdded.length > 0 && v43bAdded.every(okLineZ10b) && !v43bAdded.some((l) => /\b(INSERT|UPDATE|DELETE|SELECT)\b/.test(l)), v43bAdded.filter((l) => !okLineZ10b(l)).slice(0, 2).join(' | '));
   // v12.1.74g (P0 twin Student IDs, CMD 18-Dec-2026 "fix all"): the Sheet-ID alias row is the one other allowed write.
   const z11Writes = diffAdded.match(/\b(INSERT INTO\s+[a-z_0-9]+|UPDATE\s+[a-z_]+\s+SET)\b/gi) || [];
-  const z11Other = z11Writes.filter((w) => !/^INSERT INTO\s+(portal_settings|samyak_admission_merges_v12173)$/i.test(w.trim()));
-  check('Z11 the only DB writes added are the CMD switch upsert and the v12.1.74g Sheet-ID alias row', z11Writes.length <= 2 && z11Other.length === 0, z11Writes.join(', '));
+  // v12.1.80 Batch Management (CMD 19-Dec-2026 "Yes, all 5"): its three audited writes live only in samyak_v12180_batch_management.js —
+  // the batch row, admissions.faculty_name when blank, and the Irregular Attendance counselor task. Gate 199 pins what they write.
+  const V12180_WRITES_Z11 = /^(INSERT INTO\s+student_batches_v12163|UPDATE\s+admissions\s+SET|INSERT INTO\s+mumbai_tasks_4d_v51)$/i;
+  const v12180Added = (() => { try { return execFileSync('git', ['diff', BASE, '--', 'portal/server/samyak_v12180_batch_management.js'], { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 26 }); } catch (_e) { return ''; } })();
+  const v12180Writes = (v12180Added.match(/\b(INSERT INTO\s+[a-z_0-9]+|UPDATE\s+[a-z_]+\s+SET)\b/gi) || []).filter((w) => V12180_WRITES_Z11.test(w.trim()));
+  const z11Base = z11Writes.filter((w) => { const i = v12180Writes.findIndex((x) => x.toLowerCase() === w.toLowerCase()); if (i < 0) return true; v12180Writes.splice(i, 1); return false; });
+  const z11Other = z11Base.filter((w) => !/^INSERT INTO\s+(portal_settings|samyak_admission_merges_v12173)$/i.test(w.trim()));
+  check('Z11 the only DB writes added are the CMD switch upsert, the v12.1.74g Sheet-ID alias row and the v12.1.80 batch writes (own file)', z11Base.length <= 2 && z11Other.length === 0, z11Base.join(', '));
   check('Z12 every [skip ci]-free hook id kept: smyk1130MobileBottomNav, smyk1214MobileDock, smyk710MenuBtn still built by their modules', read(path.join(V260, 'samyak-v700-apple-os.js')).includes("bar.id = 'smyk1130MobileBottomNav'") && read(path.join(V260, 'samyak-v700-apple-os.js')).includes('id="smyk710MenuBtn"'));
 
 

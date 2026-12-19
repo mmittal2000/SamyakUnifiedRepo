@@ -67,7 +67,8 @@ function createModeV12180(env = process.env) { return cleanLow(env.SAMYAK_BATCH_
 
 // ------------------------------------------------------------------ who is asking
 /**
- * Pure: the viewer's batch role. kind ∈ admin | rakesh | manager | counselor | faculty | staff | readonly | partner | franchise.
+ * Pure: the viewer's batch role. kind ∈ admin | rakesh | audit | manager | counselor | faculty | staff | accounts | partner | franchise.
+ * CMD 19-Dec-2026 12:29 IST: "Audit - edit / Accounts - view and infact they donr need to see / Rakesh and admins need to have all access".
  * roleText = the classifier role + the staff_users role (both, so 'Faculty + Counselor' counts as counselor).
  */
 function batchRoleV12180(v, roleText) {
@@ -77,29 +78,32 @@ function batchRoleV12180(v, roleText) {
   if (v.isPartner || v.isArpita || v.isMamta || /\b(equal-)?partner\b/.test(r)) return { kind: 'partner' };
   if (cleanStr(v.named).toUpperCase() === 'RAKESH') return { kind: 'rakesh' };
   if (v.isFranchiseTeam && !/manager|counsel|faculty|branch/.test(r)) return { kind: 'franchise' };
+  if (v.isAudit || /\baudit/.test(r)) return { kind: 'audit' };
+  // Accounts staff do not see Batch Management at all, unless they also hold an academic job (then that job decides).
+  if ((v.isAccounts || /\baccount/.test(r)) && !/manager|centre head|center head|branch head|\bbranch\b|\bhq\b|counsel|faculty|trainer|teacher|instructor/.test(r)) return { kind: 'accounts' };
   if (/manager|centre head|center head|branch head|\bbranch\b|\bhq\b/.test(r)) return { kind: 'manager' };
   if (/counsel/.test(r)) return { kind: 'counselor' };
   if (/faculty|trainer|teacher|instructor/.test(r)) return { kind: 'faculty' };
-  if (v.isAccounts || v.isAudit) return { kind: 'readonly' };
   return { kind: 'staff' };
 }
 
 /** Pure: what this role may do. */
 function capsV12180(kind, env = process.env) {
   const mode = createModeV12180(env);
-  const blocked = kind === 'partner' ? !PARTNERS_ALLOWED_V12180 : ['franchise', 'none'].includes(kind);
+  const blocked = kind === 'partner' ? !PARTNERS_ALLOWED_V12180 : ['franchise', 'accounts', 'none'].includes(kind);
   if (blocked) return { allowed: false };
-  const creatorKinds = mode === 'counselor' ? ['admin', 'counselor'] : ['admin', 'rakesh', 'manager', 'counselor', 'faculty', 'staff'];
+  // Rakesh and admins: every action, whatever the creation switch says.
+  const creatorKinds = mode === 'counselor' ? ['admin', 'rakesh', 'counselor'] : ['admin', 'rakesh', 'audit', 'manager', 'counselor', 'faculty', 'staff'];
   return {
     allowed: true,
     create: creatorKinds.includes(kind),
-    edit: ['admin', 'rakesh', 'manager', 'counselor', 'faculty', 'staff'].includes(kind),
-    rollCall: ['admin', 'rakesh', 'manager', 'faculty'].includes(kind),
-    correctPast: ['admin', 'rakesh', 'manager'].includes(kind),
+    edit: ['admin', 'rakesh', 'audit', 'manager', 'counselor', 'faculty', 'staff'].includes(kind),
+    rollCall: ['admin', 'rakesh', 'audit', 'manager', 'faculty'].includes(kind),
+    correctPast: ['admin', 'rakesh', 'audit', 'manager'].includes(kind),
     seeFees: kind !== 'faculty',
     contact: ['admin', 'rakesh', 'manager', 'counselor'].includes(kind),
     onlyOwnBatches: kind === 'faculty',
-    readOnly: kind === 'readonly',
+    readOnly: false,
     createMode: mode
   };
 }

@@ -120,6 +120,7 @@ const PEOPLE = {
   'fac@t.in': { role: 'Faculty', allowedBranches: [JVN] },
   'fac2@t.in': { role: 'Faculty', allowedBranches: [JVN] },
   'audit@t.in': { isAudit: true, role: 'Audit', allowedBranches: [JVN] },
+  'acct@t.in': { isAccounts: true, role: 'Accounts', allowedBranches: [JVN] },
   'partner@t.in': { isPartner: true, role: 'Partner', allowedBranches: [JRP] },
   'arpita@t.in': { isArpita: true, role: 'JV Partner', allowedBranches: [JRP] },
   'mamta@t.in': { isMamta: true, role: 'Franchise Owner', allowedBranches: [JRP] },
@@ -168,7 +169,11 @@ const samyakV700 = { classifyViewerAccessV700: (asEmail) => { const p = PEOPLE[a
   check('B5 faculty: create, edit details/timing, students, roll-call — own batches only, no fees, no old corrections', cf.create && cf.edit && cf.rollCall && cf.onlyOwnBatches && !cf.seeFees && !cf.correctPast);
   const cm = BM.capsV12180('manager', {});
   check('B6 branch manager: corrects past attendance; counselor: no roll-call, no past corrections', cm.correctPast && cm.rollCall && !BM.capsV12180('counselor').correctPast && !BM.capsV12180('counselor').rollCall);
-  check('B7 audit / accounts: view only', BM.capsV12180('readonly').allowed && !BM.capsV12180('readonly').create && !BM.capsV12180('readonly').edit && !BM.capsV12180('readonly').rollCall);
+  const ca = BM.capsV12180('audit', {});
+  check('B7 CMD 19-Dec: audit edits (details, roll-call, older corrections); accounts do not see the tab', kind({ isAudit: true }, 'Audit') === 'audit' && ca.allowed && ca.edit && ca.rollCall && ca.correctPast && !ca.onlyOwnBatches
+    && kind({ isAccounts: true }, 'Accounts') === 'accounts' && !BM.capsV12180('accounts').allowed && kind({ isAccounts: true }, 'Accounts + Faculty') === 'faculty');
+  const cr = BM.capsV12180('rakesh', { SAMYAK_BATCH_CREATE_V12180: 'counselor' });
+  check('B7b CMD 19-Dec: Rakesh and admins have every action, whatever the creation switch', ['create', 'edit', 'rollCall', 'correctPast', 'contact', 'seeFees'].every((k) => cr[k] && BM.capsV12180('admin', { SAMYAK_BATCH_CREATE_V12180: 'counselor' })[k]) && !cr.onlyOwnBatches);
   check('B8 faculty may change a mark of today only; an older change needs a manager', BM.canChangeMarkV12180(cf, '2026-12-19', '2026-12-19').ok && !BM.canChangeMarkV12180(cf, '2026-12-18', '2026-12-19').ok && BM.canChangeMarkV12180(cm, '2026-12-01', '2026-12-19').needsReason && BM.FACULTY_EDIT_TODAY_ONLY_V12180 === true);
   check('B9 assigned faculty by staff e-mail; old batches by name ("JP - Neha Faculty" = Neha Faculty)', BM.isAssignedFacultyV12180({ faculty_email: 'fac@t.in' }, { email: 'fac@t.in' }) && !BM.isAssignedFacultyV12180({ faculty_email: 'fac2@t.in', faculty_name: 'Neha Faculty' }, { email: 'fac@t.in', staffName: 'Neha Faculty' }) && BM.isAssignedFacultyV12180({ faculty_name: 'JP - Neha Faculty' }, { email: 'fac@t.in', staffName: 'Neha Faculty' }));
   check('B10 defaults are named constants (one-line CMD changes)', BM.LOW_ATTENDANCE_PCT_V12180 === 75 && BM.IRREGULAR_ABSENCES_V12180 === 3 && BM.BACKDATE_FLAG_DAYS_V12180 === 3 && BM.STUDENT_VIEW_V12180 === false);
@@ -224,8 +229,9 @@ const samyakV700 = { classifyViewerAccessV700: (asEmail) => { const p = PEOPLE[a
   check('C16 unbatched list: own branches only, students already in a batch left out, fee advisory for managers', mgrUnb.code === 200 && mgrUnb.body.students.length === 0 && (await call('GET', '/api/v12180/batches/unbatched', 'cmd@t.in')).body.students.some((s) => s.enrollmentId === '6001' && s.fee && s.fee.amber));
   const ovl = await call('POST', '/api/v12180/batches', 'mgr@t.in', { body: Object.assign({ branch: JVN, facultyEmail: 'fac@t.in' }, base, { startTime: '10:30', endTime: '11:30' }) });
   check('C17 overlapping time for the same faculty: saved, with a warning only', ovl.code === 200 && ovl.body.warnings.length === 1 && /overlapping batches are allowed/.test(ovl.body.warnings[0]));
-  const auditTry = await call('POST', '/api/v12180/batches', 'audit@t.in', { body: Object.assign({ branch: JVN }, base) });
-  check('C18 audit login: can look, cannot create', auditTry.code === 403 && (await call('GET', '/api/v12180/batches', 'audit@t.in')).code === 200);
+  const auditTry = await call('PATCH', '/api/v12180/batches/:id', 'audit@t.in', { params: { id: B2 }, body: { notes: 'Checked by audit' } });
+  check('C18 audit login: looks and edits a batch (audited); accounts login: 403, tab hidden', auditTry.code === 200 && db.audit.some((a) => a.action === 'EDIT' && a.actor_email === 'audit@t.in')
+    && (await call('GET', '/api/v12180/batches', 'audit@t.in')).code === 200 && (await call('GET', '/api/v12180/batches-meta', 'acct@t.in')).code === 403);
   const viewAs = await call('GET', '/api/v12180/batches', 'cmd@t.in', { headers: { 'x-samyak-user': 'partner@t.in' } });
   check('C19 View-As a partner is judged as the partner (403)', viewAs.code === 403);
   const facEdit = await call('PATCH', '/api/v12180/batches/:id', 'fac@t.in', { params: { id: B1 }, body: { startTime: '09:00', endTime: '10:00', pattern: 'MWF' } });
@@ -235,7 +241,7 @@ const samyakV700 = { classifyViewerAccessV700: (asEmail) => { const p = PEOPLE[a
   console.log('D. Creation switch (SAMYAK_BATCH_CREATE_V12180)');
   check('D1 default all: anyone in the academic team creates', BM.createModeV12180({}) === 'all' && BM.capsV12180('faculty', {}).create && BM.capsV12180('manager', {}).create && BM.capsV12180('rakesh', {}).create);
   const envC = { SAMYAK_BATCH_CREATE_V12180: 'counselor' };
-  check('D2 counselor: only branch counselors + CMD / sub-admins create', BM.capsV12180('counselor', envC).create && BM.capsV12180('admin', envC).create && !BM.capsV12180('faculty', envC).create && !BM.capsV12180('manager', envC).create && !BM.capsV12180('rakesh', envC).create);
+  check('D2 counselor: only branch counselors + CMD / sub-admins + Rakesh create', BM.capsV12180('counselor', envC).create && BM.capsV12180('admin', envC).create && BM.capsV12180('rakesh', envC).create && !BM.capsV12180('faculty', envC).create && !BM.capsV12180('manager', envC).create);
   process.env.SAMYAK_BATCH_CREATE_V12180 = 'counselor';
   const swF = await call('POST', '/api/v12180/batches', 'fac@t.in', { body: Object.assign({ branch: JVN }, base) });
   const swC = await call('POST', '/api/v12180/batches', 'couns@t.in', { body: Object.assign({ branch: JVN }, base, { startTime: '17:00', endTime: '18:00' }) });
@@ -337,7 +343,7 @@ const samyakV700 = { classifyViewerAccessV700: (asEmail) => { const p = PEOPLE[a
   check('H3 DDL refused → routes answer 409 "turns on after the release data step" (no crash)', (await BM.ensureSchemaV12180(db4.pool)) === false && /turns on after the release data step/.test(SRC));
   BM.STATE_V12180.schemaReady = true;
   const MIG = read(path.join(PORTAL, 'migrations', 'v12180', '001_batch_management.sql'));
-  check('H4 migration file mirrors the server statements and carries an undo note', BM.SCHEMA_SQL_V12180.every((s) => MIG.includes(s.split('\n')[0].trim())) && /UNDO/.test(MIG) && /NOT APPLIED/.test(MIG));
+  check('H4 migration file mirrors the server statements and carries an undo note + when it was applied', BM.SCHEMA_SQL_V12180.every((s) => MIG.includes(s.split('\n')[0].trim())) && /UNDO/.test(MIG) && /APPLIED on live 19-Dec-2026/.test(MIG));
   check('H5 attendance keyed (batch_id, enrollment_id, att_date); diary topic required; status P / A / L', /PRIMARY KEY \(batch_id, enrollment_id, att_date\)/.test(SRC) && /topic TEXT NOT NULL CHECK/.test(SRC) && /CHECK \(status IN \('P', 'A', 'L'\)\)/.test(SRC));
   check('H6 batch code unique among ACTIVE / PAUSED batches', /UNIQUE INDEX IF NOT EXISTS student_batches_v12163_code_active[^`]*status IN \('ACTIVE', 'PAUSED'\)/.test(SRC));
 
