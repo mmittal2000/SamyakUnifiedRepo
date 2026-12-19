@@ -1464,3 +1464,49 @@ CMD, 19-Dec-2026: "Fix the Sheets" → "Yes, read and list" → "Yes, do 79". Mo
 | **Robot: a hidden screen is a failure (R-REL-01)** | `samyak_release_full_coverage_robot.js` `nav()` / `runJob` | the ✅ Verify panel (v12.1.76) hides `#smyk700AppleOsStage` | `nav()` closes the panel the way a real menu click does. A screen whose stage is hidden behind another panel fails the run. | — |
 
 GAS `@352` frozen; the digital fee receipt pause is untouched.
+
+## 58b. v12.1.79b Staff onboarding reaches HR approval (Gate 201) — **LIVE** (`00900-nat`, tag `v12181`, build `5601ba6`, 19-Dec-2026 ~17:05 IST)
+
+| Rule | Where | Trigger | Behaviour | Owner |
+|---|---|---|---|---|
+| **Branch onboarding → HR queue** | `samyak_v12179b_onboarding_bridge.js` `bridgeStaffOnboardingV12179B`, called from v735 `/api/v735/forms/submit` after the v751 commit | form type `STAFF_ONBOARDING` | One `samyak_staff_onboarding_v710` row `ONB-F-<form_id>`, `PENDING_HR_APPROVAL`, channel `BRANCH_FORM_V12179B`, salary 0, never approved here | CMD 19-Dec-2026 (P1) |
+| One request per person | v820 `insertOnboardingOnceV12143` (advisory locks on mobile / e-mail) | a live v710 row (not DEACTIVATED / REJECTED) with the same mobile or e-mail | No new row (`LIVE_ROW_EXISTS`); same form again → `ALREADY_BRIDGED` | — |
+| Bridge never blocks the form | v735 try/catch | DB error in the bridge | Form still saved; warn `[V12179B_ONB_BRIDGE]` | — |
+| HR queue keeps the branch | v820 `enrichOnboardingItemAgainstMasterV820` | v710 row with `home_branch` | Shown / approved under that branch (was Corporate Office for every v710 row) | — |
+| Pending count = rows shown | v1030 hook on `/api/v82/hr-master-suite` | duplicate rows collapsed by e-mail | `kpis.pendingOnboardingCount` and the `ONBOARDING_QUEUE` tab count recounted after the collapse | — |
+| HR search boxes | v700 module 04 inline handlers | Enter in Master / Attendance / Payroll / Onboarding / Approved search | `window.setHrFilterV820(key, value)` only (no reference to the module-private `HR820`) | — |
+| One-time catch-up | `backfillStrandedV12179B` (applied 19-Dec-2026, dry run first) | `STAFF_ONBOARDING` forms since 01-Dec with no `ONB-F-` row | 8 forms → 5 pending rows; undo by setting them `REJECTED` (no delete) | CMD P1 |
+
+GAS `@352` frozen; no money table touched; the digital fee receipt pause is untouched.
+
+| Rule | What it enforces | Where |
+| :--- | :--- | :--- |
+| R-79B-PUB-01 | Public onboarding link posts to `POST /api/public/v34/onboarding-rpc` (sign-in-free via the `/api/public/` exemption); the old `/api/v34/v205-bridge` and `/api/v34/rpc` stay behind the v12.1.38 guard | `mumbai_v34_hybrid_engine.js`, `onboarding_v344.html` (`publicRpcUrl`) |
+| R-79B-PUB-02 | Allowlist: only `sendPortalOnboardingGmailOtpV85`, `verifyPortalOnboardingGmailOtpV85`, `verifyOnboardingGoogleSsoV232`, `submitPublicPortalOnboardingV84`; else `403 ONB_PUBLIC_RPC_NOT_ALLOWED_V12179B` | `isPublicOnboardingRpcV12179B` |
+| R-79B-PUB-03 | Per-IP (per instance) 40 calls / 6 OTP sends / 5 submits per 10 min → `429 ONB_PUBLIC_RATE_LIMIT_V12179B` + `Retry-After` | `publicOnboardingRateCheckV12179B` |
+| R-79B-PUB-04 | Public submit needs a real signed `ONB710.*` email token (test token refused); lands `PENDING_HR_APPROVAL`; duplicate check `checkStaffOnboardingAlreadySubmittedV998` unchanged; route never sets a sign-in cookie | `publicSubmitHasRealTokenV12179B`, `submitPublicPortalOnboardingV84` |
+| R-79B-PUB-05 | `ONB710` token HMAC key = `PORTAL_JWT_SECRET` → `JWT_SECRET` → fixed fallback | `mumbai_v34_hybrid_engine.js` |
+
+## 60. v12.1.81 Verify cards say what differs + open the entry (Gate 200) — **LIVE** (`00900-nat`, tag `v12181`, build `5601ba6`, 19-Dec-2026 ~17:05 IST)
+
+Staff via the CMD, 19-Dec-2026: "it is not clearly mentioned what the actual discrepancy is … the corresponding entry should open directly". Module `portal/server/samyak_v12181_verify_cards.js` (pure). Bible §2.55.
+
+| Rule | Where | Trigger | Outcome | Override |
+|---|---|---|---|---|
+| **Card says what differs** | `verifyCompareV12181` → `compare` on `GET /api/v12176/verify/decisions` (cards with `kind: 'ASK'`) and `GET /api/v12176/verify/list` | a Verify card | Both entry IDs; one row per field with both values and `same` (`true` / `false` / `null` when one side is blank); `differ` / `match` labels; `summaryEn` with both values; short Hindi `summaryHi` | — |
+| Fields compared: forms | `FORM_FIELDS_V12181` | — | Amount, payment date, student / title, student ID, receipt no., UTR, Hisab no. (`HK-YYMMDD-NNNN`), branch, entered by. Names compared on the letters-only key (initials prefix like "JP - " ignored); IDs / UTR / receipt no. on letters + digits | — |
+| Fields compared: two student IDs | `STUDENT_FIELDS_V12181` | `ref_type = STUDENT` | Student, mobile (same / different only), course, branch, paid on this ID, ID created on, created by | — |
+| Which two entries a decision card compares | `compareIdsV12181` | ASK card | "This entry" = the card's subject (`what.formId`, the held entry); other = `clash.formId`, else the item's other entry | — |
+| ₹ effect | `moneyEffectV12181` | list card | Held vs live: same money → nothing changes / two payments → ₹X more counted. Both live: same money → totals drop by ₹X / two payments → nothing changes. Student IDs: extra ID's payments belong on the kept ID | — |
+| **No email / phone sent** | `safeTextV12181`, `safeIdV12181`, `publicEntryV12181` | any card | Email → name part; mobile in free text → `••••` + last 4; an admission's mobile is sent as `hidden` | None |
+| **Open = existing screen only** | client `openEntry` (`samyak-v12176-verify.js`) | tap an entry ID | `FORM` (live form) → Students → Submitted Forms, search = ID, all dates / branches, row expanded (`jumpAndResolveV760`) · `RECEIPT` → the same row (🧾 button there) · `STUDENT` → Student 360 (`openStudent360ModalV12144`, else Directory search) · `DETAILS` (held / missing entry) → full entry in the card, read-only, with the reason. The screen applies the person's own access; no new data route | — |
+| Digital fee receipt pause kept | client | receipt link | Never calls `/api/v12132/receipts/*` or `/verify-receipt/:receiptNo` (HTTP 403 pause) or the A4 receipt renderer | CMD only (existing rule) |
+| **Busy pool = 503** | `mountV12176Routes` guard, `isPoolBusyErrorV12181` | `PG_POOL_FAST_GUARD_V983_<ms>MS`, connect timeout, statement timeout (`57014`) | `503` `{ ok:false, busy:true, code:'VERIFY_BUSY_V12181', error:'Verify is busy — try again in a few seconds.' }`, `Retry-After: 5`. Badge (`/count`, soft) stays `200 ok:false`. Other errors stay `500` | — |
+| Stale-while-refresh item read | `loadAllCachedV12176` | item cache (15 s) expired | Last good rows served while one refresh runs; a failed refresh is handled (no unhandled rejection), same for `classifiedCachedV12176` | — |
+| Fresh after an answer | `clearAllCacheV12176` | decide / answer / approve-all saved | Next load waits for fresh rows (no stale list without the person's answer); busy → `503` | — |
+| **Verify never opens by itself** (TKT-2026-1218) | client `refreshCount` | count arrives with items waiting | Pin + badge only; the panel opens only from the pin (no once-per-session auto-open, `s176AutoOpened` removed) | — |
+| **Any route change closes Verify** (TKT-2026-1218) | client `hookRouteClose`, `closeOnRoute` | `hashchange`, `popstate`, any `window.navV700` call | Panel closes, the stage shows again, the navigation runs as before; other wrappers' markers are copied so no re-wrap loop | — |
+| **Don't show what a viewer can't act on** (TKT-2026-1216) | client `visibleCats`, `tabsHtml` | non-CMD viewer (Shankar, Sub-Admins) | The evidence groups (Proven / Partner-JV / Release, CMD settle only) are hidden; tabs with 0 items are hidden instead of disabled. CMD sees all groups | — |
+| Unchanged | `viewerV12176`, decide / answer routes | — | Verify seen / answered only by Shankar, Sub-Admins (Monika, Meghna), CMD; answers append-only; `SAMYAK_V12176_SETTLE_WRITES` OFF, `SAMYAK_V12176_AUTO_VERIFY_TWINS` preview; no new DB write | CMD |
+
+GAS `@352` frozen; the digital fee receipt pause is untouched.

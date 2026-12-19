@@ -546,6 +546,11 @@ function mountSamyakV1030UnifiedEngine(app, deps) {
             }
             body.onboardingQueue = Array.from(seen.values());
             body.duplicatesCollapsedV1030 = collapsed;
+            // v12.1.79b (TKT-2026-1236/1237 "showing 15 pending but only 4"): the pending count was taken before this
+            // collapse. Count what is actually listed.
+            const pendingShownV12179b = body.onboardingQueue.filter((o) => o && String(o.status || '').toUpperCase() === 'PENDING_VERIFICATION').length;
+            if (body.kpis && typeof body.kpis === 'object') body.kpis.pendingOnboardingCount = pendingShownV12179b;
+            if (Array.isArray(body.tabs6)) body.tabs6 = body.tabs6.map((t) => (t && t.id === 'ONBOARDING_QUEUE' ? Object.assign({}, t, { count: pendingShownV12179b }) : t));
             STATE_V1030.hrDuplicatesCollapsedCount = collapsed;
           } else if (p === '/api/v71/portal-wishes' && Array.isArray(body.wishes)) {
             const includeFull = String((req.query && req.query.includeBase64) || '') === '1' || String((req.query && req.query.full) || '') === '1';
