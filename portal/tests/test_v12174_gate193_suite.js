@@ -156,13 +156,15 @@ function fakeRes() {
   check('Z4 ui-fix routes mounted in index.js', /samyak_v12174_ui_fix_engine'\)\.mountV12174UiFixRoutes\(app/.test(idx));
   // Compare with where this branch left main (origin/main when fetched — the local main ref can be stale).
   const BASE = (() => { for (const ref of ['origin/main', 'main']) { try { return execFileSync('git', ['merge-base', 'HEAD', ref], { cwd: REPO, encoding: 'utf8' }).trim(); } catch (_e) { /* next */ } } return 'main'; })();
-  const diffNames = (() => { try { return execFileSync('git', ['diff', '--name-only', BASE, '--'], { cwd: REPO, encoding: 'utf8' }); } catch (_e) { return ''; } })();
-  const diffAdded = (() => { try { return execFileSync('git', ['diff', BASE, '--', 'portal/server', 'portal/public/portal-cdn/v260/samyak-v12174-ui-fix.js'], { cwd: REPO, encoding: 'utf8' }).split('\n').filter((l) => l.startsWith('+') && !l.startsWith('+++')).join('\n'); } catch (_e) { return ''; } })();
+  const diffNames = (() => { try { return execFileSync('git', ['diff', '--name-only', BASE, '--'], { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 26 }); } catch (_e) { return ''; } })();
+  const diffAdded = (() => { try { return execFileSync('git', ['diff', BASE, '--', 'portal/server', 'portal/public/portal-cdn/v260/samyak-v12174-ui-fix.js'], { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 26 }).split('\n').filter((l) => l.startsWith('+') && !l.startsWith('+++')).join('\n'); } catch (_e) { return ''; } })();
   check('Z5 GAS @352 frozen: no gas/ file changed on this branch', !/^gas\//m.test(diffNames) && !/^portal\/gas\//m.test(diffNames));
   check('Z6 digital fee receipt pause untouched', !/SAMYAK_DIGITAL_FEE_RECEIPT_ENABLED/.test(diffAdded));
   check('Z7 no CMD address literal added', !diffAdded.includes(CMD_LOCAL + AT));
   check('Z8 no secret-looking literal added', !/(sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)/.test(diffAdded));
-  check('Z9 no hard delete / truncate / drop added', !/\b(DELETE\s+FROM|TRUNCATE|DROP\s+(TABLE|VIEW|INDEX))\b/i.test(diffAdded));
+  // v12.1.75 merge: the Smart Kanha read-only guard (`WRITE_WORD_RE_V12175`) lists TRUNCATE / DROP as words it REFUSES; that one line is not a write.
+  const diffAddedZ9 = diffAdded.split('\n').filter((l) => !/^\+const WRITE_WORD_RE_V12175 = \//.test(l)).join('\n');
+  check('Z9 no hard delete / truncate / drop added', !/\b(DELETE\s+FROM|TRUNCATE|DROP\s+(TABLE|VIEW|INDEX))\b/i.test(diffAddedZ9));
   const moneyFiles = /portal\/server\/(samyak_v800_|samyak_v12119_|samyak_v12143b_|samyak_v12163_|samyak_v12164_|samyak_v12157_approvals_parity_engine|samyak_v1218_canonical_ssot_sync)/;
   // v12.1.74 privacy lock (CMD 18-Dec-2026): the v12.1.43b engine also holds the custodian READ filter; only that filter may change.
   const PRIVACY_READ_FILTER_FILE = 'portal/server/samyak_v12143b_data_integrity_lock_engine.js';
