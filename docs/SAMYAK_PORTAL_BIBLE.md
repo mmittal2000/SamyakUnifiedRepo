@@ -1526,7 +1526,7 @@ Display-only release from the read-only 12-screen visual audit of v12.1.72 (`~/D
   - Certificate sync read filter: the 2 tagged lines in `samyak_v1218_canonical_ssot_sync_engine.js` (certificate read scope and branch filter). "CMD 19-Dec-2026 09:13 IST: Yes, approve", to "2 lines in certificate sync so Ajmer staff stop seeing Jaipur Vaishali Nagar's 355 older certificates". Recorded in Gate 193 Z10.
 - **No data change.** No migration, no DB write, no env flag. GAS `@352` untouched; the digital fee receipt pause is untouched. Exports added for tests only: `routeLeadBranchV530`, `getNearbySisterBranchesV750`. The Kanha error catalog was rebuilt (`samyak_v12175_error_catalog.json`, 2,250 entries). No client file changed, so the boot bundle is unchanged.
 
-### 2.53 `v12.1.79` Sheet presence check — the portal looks on the Sheets before calling an entry "missing" (Gate 198) — **IN BUILD** (branch `fix/v12.1.79-sheet-presence` off `ef52aa9` = v12.1.78; NOT DEPLOYED; goes live after v12.1.78)
+### 2.53 `v12.1.79` Sheet presence check — the portal looks on the Sheets before calling an entry "missing" (Gate 198) — **LIVE** on `samyak-portal-v3-00895-xij` (tag `v12179`, build `6f51f2b`, 100% since 19-Dec-2026 14:53 IST; staged 10/50/100, 0 × 5xx; R-REL-01 GREEN 26/26 — CMD desktop GREEN on re-run after one 503 on the pre-existing Branch Benchmarks report; rollback: `v12178` = 00890-fub)
 
 **CMD (19-Dec-2026):** "Fix the Sheets" → "Yes, read and list" → "Yes, do 79". The v12.1.77 daily mismatch check (§2.50) counts a money form or Hisab entry as "missing on the Sheet" whenever the Sheet writer handed back no row number. A read-only dry run against the NEW tab found 268 of the 271 admissions it called missing are on the Sheet (2 need a look, 1 not found). So the count was mostly a missing row number, not a missing row.
 
@@ -1565,7 +1565,7 @@ Display-only release from the read-only 12-screen visual audit of v12.1.72 (`~/D
     - 12 new (all `Submitted (STUDENT_DIRECT)`, the GAS student self-apply form, which writes only to the Sheet);
     - 11 to look at;
     - 90 portal rows, 175 already in PG and 2 same-course rows skipped.
-  - The switch `SAMYAK_CERT_SHEET_IMPORT_V12177` is set to `on` only together with the v12.1.79 deploy, never on older code. The workbook must first be shared view-only with the portal's compute account; until then the read answers 404 and nothing happens.
+  - The switch `SAMYAK_CERT_SHEET_IMPORT_V12177` was NOT turned on with the v12.1.79 deploy: CMD 19-Dec-2026 "We cant do share anywhichway - make it only through my id" — the workbook is not shared with the portal's compute account (Drive/IAM locked till 21-Dec), so the portal's own import stays off. Meanwhile an hourly import runs through CMD's own Google account with the same guards (read the Sheet as CSV → `importer.js`; checks imported = wouldImport, 0 failed, duplicate groups unchanged).
 - **Robot fix (R-REL-01, `portal/tests/samyak_release_full_coverage_robot.js`):**
   - On desktop, the v12.1.76 ✅ Verify panel opens by itself for CMD, Shankar and sub-admins. It hides the screen stage, and only a real top-menu click closes it.
   - The robot's `nav()` now closes it the same way.

@@ -1438,7 +1438,7 @@ CMD rule, 19-Dec-2026: area names repeat across cities. `RJ - Ajmer - Vaishali N
 
 No migration, no DB write, no env flag. GAS `@352` frozen; the digital fee receipt pause is untouched. Kanha error catalog rebuilt (2,250 entries).
 
-## 58. v12.1.79 Sheet presence check (Gate 198) — **IN BUILD** (branch `fix/v12.1.79-sheet-presence` off `ef52aa9`; NOT DEPLOYED)
+## 58. v12.1.79 Sheet presence check (Gate 198) — **LIVE** (00895-xij, tag `v12179`, build `6f51f2b`, 100% since 19-Dec-2026 14:53 IST; R-REL-01 GREEN; certificate import switch stays OFF — hourly import through CMD's account)
 
 CMD, 19-Dec-2026: "Fix the Sheets" → "Yes, read and list" → "Yes, do 79". Module `portal/server/samyak_v12179_sheet_presence.js`. Bible §2.53.
 
