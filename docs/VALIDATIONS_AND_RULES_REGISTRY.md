@@ -1411,7 +1411,7 @@ Rebuilt to the CMD rules of 18-Dec-2026 (the first build's per-person lists, tur
 
 19-Dec, merged v12.1.77 `ec0e67d` (incl. v12.1.75 `98a63da`, v12.1.74j `590f1e8`): Registry §54 / §55 rules all kept; Verify's Partner / JV scope reads Mamta's centres as Franchise through the v12.1.77 branch master (owner group `MAMTA`), unchanged result. Tests: Gate 196 86 / 86 · Gate 195 156 / 156 · Gate 194 81 / 81 · Gate 193 109 / 112 (Z10, Z10b, Z11, same as `ec0e67d` alone) · Gate 192 100 / 100 + 60 / 60 · Gate 173 158 / 158.
 
-## 57. v12.1.78 Branch identity = area + city (Gate 197) — **IN BUILD** (branch `fix/v12.1.78-branch-identity` off `1fedc04`; NOT DEPLOYED)
+## 57. v12.1.78 Branch identity = area + city (Gate 197) — **LIVE since 19-Dec-2026 12:13 IST (`00890-fub`, build `ef52aa9`; rollback `v12176b` 00882-det)**
 
 CMD rule, 19-Dec-2026: area names repeat across cities. `RJ - Ajmer - Vaishali Nagar` (Franchise, joining Mamta's owner group) and `RJ - Jaipur - Vaishali Nagar` (Brand-Owned; legacy alias code `VAISHALI` → Jaipur) are different centres. `RJ - Jaipur - DCM Ajmer RD` is Jaipur, not Ajmer. Shared helper: `portal/server/samyak_v12178_branch_identity.js`, on the Branch Master. Bible §2.52.
 
